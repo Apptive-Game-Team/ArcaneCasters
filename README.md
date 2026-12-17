@@ -5,12 +5,14 @@
 ![Rust](https://img.shields.io/badge/Rust-A34624?style=flat-square&logo=rust&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white)
 ![Redis](https://img.shields.io/badge/Redis-D82C20?style=flat-square&logo=redis&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-1D63ED?style=flat-square&logo=docker&logoColor=white)
+![GitHub Actions](https://img.shields.io/badge/GitHub%20Actions-2088FF?style=flat-square&logo=githubactions&logoColor=white)
 
 ## 📋 프로젝트 개요
 
 **ArcaneCasters**는 마법 카드로 덱을 구성하고 실시간으로 대전하는 멀티플레이어 게임입니다. 로비 서버가 경기를 배정하고 게임 서버가 경기별 전투 상태를 관리합니다.
 
-[게임 플레이](https://theevilent.itch.io/arcane-casters) · [아키텍처](#한-판이-진행되는-과정) · [기술 스택](#저장소-구조) · [서버 구현](#서버-구현) · [기술적 과제](#기술적-과제) · [테스트](#테스트) · [개발 환경](#시작하기)
+[게임 플레이](https://theevilent.itch.io/arcane-casters) · [시스템 구성](#한-판이-진행되는-과정) · [배포](#배포-아키텍처) · [기술 스택](#저장소-구조) · [서버 구현](#서버-구현) · [기술적 과제](#기술적-과제) · [테스트](#테스트) · [개발 환경](#시작하기)
 
 ### 🎯 핵심 특징
 
@@ -41,6 +43,42 @@ sequenceDiagram
         G-->>C: 전투 상태 갱신
     end
 ```
+
+<a id="배포-아키텍처"></a>
+
+## 🐳 배포 아키텍처
+
+로비와 Java 게임 서버는 각각 독립된 Docker 이미지를 사용합니다. GitHub Actions가 테스트와 이미지 게시를 담당하고, 배포 단계에서는 서비스별로 사용할 버전을 선택해 컨테이너를 실행합니다.
+
+```mermaid
+flowchart TB
+    subgraph CI["GitHub Actions · 모듈별 실행"]
+        A["Gradle 테스트"] --> B["Docker 멀티 스테이지 빌드"]
+        B -->|Java 게임 서버| C["PostgreSQL 마이그레이션 후 기동 검사"]
+        B -->|로비 서버| D["로비 이미지"]
+    end
+    subgraph GHCR["GitHub Container Registry"]
+        G["ac-game"]
+        L["ac-lobby"]
+    end
+    C -->|게시| G
+    D -->|게시| L
+    subgraph Runtime["Docker 실행 환경"]
+        R["로비 컨테이너"] -->|상태 확인 · 경기 배정| S["게임 서버 컨테이너"]
+    end
+    G -->|버전 선택| S
+    L -->|버전 선택| R
+```
+
+| 모듈 | 이미지 구성 | 빌드 및 검증 |
+| --- | --- | --- |
+| 로비 서버 | [Gradle JDK 21 → Temurin JRE 21](https://github.com/Apptive-Game-Team/ArcaneCastersLobby/blob/0c9cc297481d2a8d4fa9c23a5343f72b4fe2c7cd/Dockerfile) | [Gradle 테스트와 이미지 빌드](https://github.com/Apptive-Game-Team/ArcaneCastersLobby/blob/0c9cc297481d2a8d4fa9c23a5343f72b4fe2c7cd/.github/workflows/docker-ci.yml) |
+| Java 게임 서버 | [Gradle JDK 21 → Temurin JRE 21](https://github.com/Apptive-Game-Team/ArcaneCastersGame/blob/293c0bbf20c721932191a93e8762824944cf630a/Dockerfile) | [테스트와 부팅 검사](https://github.com/Apptive-Game-Team/ArcaneCastersGame/blob/293c0bbf20c721932191a93e8762824944cf630a/.github/workflows/docker-ci.yml) |
+
+- **빌드와 게시** — `dev` 또는 `deploy`를 대상으로 하는 PR에서는 이미지를 빌드해 검증합니다. `dev` 브랜치나 `v*` 태그를 푸시하면 검증을 거쳐 `linux/amd64`와 `linux/arm64` 이미지를 게시합니다.
+- **실행 환경 검증** — Java 게임 서버는 [기동 검사 스크립트](https://github.com/Apptive-Game-Team/ArcaneCastersGame/blob/293c0bbf20c721932191a93e8762824944cf630a/scripts/ci/boot-check.sh)로 PostgreSQL에 Flyway 마이그레이션을 적용하고, AMD64 이미지를 실행해 `/actuator/health`가 `UP`을 반환하는지 확인합니다.
+- **버전 전환** — 게임 서버를 교체할 때는 [기존 경기를 유지하는 배포 절차](#경기-유지)에 따라 새 컨테이너로 신규 경기 배정을 전환합니다.
+
 
 <a id="저장소-구조"></a>
 
@@ -133,6 +171,8 @@ if (loaded != null) {
 | 프레임 사이 최대 간격 | 16.0초 | 97 ms | 98 ms |
 
 이 표는 여러 변경을 함께 적용한 서버 비교 결과입니다. 시전 응답은 요청부터 응답까지의 시간이며, 단일 SQL 실행 시간과 구분합니다.
+
+<a id="경기-유지"></a>
 
 ### 3. 배포 중 기존 경기 유지
 
