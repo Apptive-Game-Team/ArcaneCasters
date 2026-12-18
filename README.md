@@ -16,9 +16,9 @@
 
 ### 핵심 특징
 
-- **이전 카드 시스템의 일괄 지급** — PostgreSQL 쿼리 한 번으로 신규 사용자에게 카드 지급
-- **실시간 전투 처리** — Java 서버에서 전투 설정을 미리 읽어 게임 루프의 DB 대기 감소
-- **경기 단위 배포** — 구버전은 진행 중인 경기를 유지하고 신버전은 신규 경기를 처리
+- **덱 구성** — 전투에서 사용할 마법 카드 15장 선택
+- **마법 시전** — 손패에서 마법을 고르고 전장에서 목표 위치를 지정해 시전
+- **조준 표시** — 마법에 따라 투사체의 경로나 효과가 닿는 범위를 미리 표시
 
 <a id="마법-카드와-조준"></a>
 
@@ -37,19 +37,19 @@
 
 ## 배포 아키텍처
 
-- **빌드 단위** — 로비와 Java 게임 서버를 독립된 Docker 이미지로 관리
+- **빌드 단위** — 로비와 Rust 게임 서버를 독립된 Docker 이미지로 관리
 - **배포 단위** — GitHub Actions에서 게시한 이미지 중 서비스별로 버전을 선택해 실행
 
-![GitHub Actions가 로비와 Java 게임 서버 이미지를 각각 검증해 GHCR에 게시합니다. 실행 환경에서 서비스별 버전을 선택합니다.](docs/architecture/arcane-deploy.svg)
+![GitHub Actions가 로비와 Rust 게임 서버 이미지를 각각 테스트하고 Docker 이미지를 GHCR에 게시합니다. 실행 환경에서 서비스별 버전을 선택합니다.](docs/architecture/arcane-deploy.svg)
 
 | 모듈 | 이미지 구성 | 빌드 및 검증 |
 | --- | --- | --- |
 | 로비 서버 | [Gradle JDK 21 → Temurin JRE 21](https://github.com/Apptive-Game-Team/ArcaneCastersLobby/blob/0c9cc297481d2a8d4fa9c23a5343f72b4fe2c7cd/Dockerfile) | [Gradle 테스트와 이미지 빌드](https://github.com/Apptive-Game-Team/ArcaneCastersLobby/blob/0c9cc297481d2a8d4fa9c23a5343f72b4fe2c7cd/.github/workflows/docker-ci.yml) |
-| Java 게임 서버 | [Gradle JDK 21 → Temurin JRE 21](https://github.com/Apptive-Game-Team/ArcaneCastersGame/blob/293c0bbf20c721932191a93e8762824944cf630a/Dockerfile) | [테스트와 부팅 검사](https://github.com/Apptive-Game-Team/ArcaneCastersGame/blob/293c0bbf20c721932191a93e8762824944cf630a/.github/workflows/docker-ci.yml) |
+| 게임 서버 | [cargo-chef → Distroless (nonroot)](https://github.com/Apptive-Game-Team/ArcaneCastersGameRust/blob/03ece89ac7f6021458ac94eeb1dcaf254d0e956f/Dockerfile) | [Cargo 테스트와 이미지 빌드](https://github.com/Apptive-Game-Team/ArcaneCastersGameRust/blob/03ece89ac7f6021458ac94eeb1dcaf254d0e956f/.github/workflows/docker-ci.yml) |
 
-- **PR 검증** — `dev`, `deploy` 대상 PR에서 이미지 빌드
-- **게시** — `dev` 또는 `v*` 태그 푸시 시 검증을 거쳐 `linux/amd64`, `linux/arm64` 이미지 게시
-- **Java 서버 기동 검사** — [기동 검사 스크립트](https://github.com/Apptive-Game-Team/ArcaneCastersGame/blob/293c0bbf20c721932191a93e8762824944cf630a/scripts/ci/boot-check.sh)에서 PostgreSQL에 Flyway 마이그레이션 적용 후 AMD64 이미지 실행. `/actuator/health`의 `UP` 응답 확인
+- **게임 서버 PR 검증** — `dev`, `deploy` 대상 PR에서 `cargo test --workspace --locked` 실행 후 AMD64 이미지 빌드
+- **이미지 게시** — `dev`, `deploy` 브랜치 또는 `v*` 태그 푸시 시 `ac-game-rust`의 AMD64·ARM64 이미지 게시
+- **버전 선택** — `dev` 브랜치는 `dev`, `deploy` 브랜치는 `latest`, 릴리스 태그는 버전 번호 사용
 - **버전 전환** — [기존 경기를 유지하는 배포 절차](#경기-유지)에 따라 신규 경기만 새 컨테이너로 배정
 
 <a id="저장소-구조"></a>
@@ -61,8 +61,7 @@
 | 경로 | 역할 | 기술 및 참고 자료 |
 | --- | --- | --- |
 | [`client/`](client/) | 게임 클라이언트, UI, 씬 흐름, WebGL 빌드 | Unity 2022.3.34f1, C# |
-| [`game/`](game/) | 실시간 게임 세션, 게임 규칙, WebSocket 통신 | Java 21, Spring Boot, PostgreSQL |
-| [`game-rust/`](game-rust/) | 실시간 게임 서버의 Rust 구현 (비공개) | Rust |
+| [`game/`](game/) | 경기 생성, 실시간 전투 처리, WebSocket 통신 | Rust, Tokio, SQLx, PostgreSQL |
 | [`bot/`](bot/) | 자동 플레이와 부하 테스트 | [테스트 안내](.agents/skills/game-capacity-test/SKILL.md) |
 | [`lobby/`](lobby/) | 매칭, 로비 상태, 덱, 퀘스트, 진행도 API | Java/Kotlin, Spring WebFlux, PostgreSQL, Redis |
 | [`account/`](account/) | 인증, 인가, Key-Value 서비스 | Java 21, Spring WebFlux, PostgreSQL |
@@ -89,16 +88,95 @@
 | 전투 진행 | 게임 서버 | 시전 요청을 처리하고 경기 상태를 메모리에서 갱신 |
 | 전투 설정 관리 | 게임 서버 | 전투에 필요한 마법별 설정값 조회 및 갱신 |
 
-- **서버 전환** — 기존 Java 서버(`game/`)의 통신 규약을 유지하며 Rust 서버(`game-rust/`)로 이식
-- **구현 예시** — 아래 카드 지급과 전투 설정 캐싱은 공개된 Java 서버 코드 기준
+- **게임 서버** — [Rust 구현](https://github.com/Apptive-Game-Team/ArcaneCastersGameRust) · [이전 Java 구현](https://github.com/Apptive-Game-Team/ArcaneCastersGame)
 
 <a id="기술적-과제"></a>
 
 ## 기술적 도전과 해결
 
-### 1. 신규 사용자 카드 지급을 SQL 한 번으로 처리
+### 1. Java 게임 서버의 Rust 전환
 
-- **기존 [카드 초기화 코드](https://github.com/Apptive-Game-Team/ArcaneCastersGame/blob/90dd225f5b25c11aeec23d0d00d3f1c4a7247814/src/main/java/com/wordonline/server/deck/service/DeckService.java#L28-L43)** — 카드 ID 1~10을 직접 지정해 종류별로 3장씩 지급
+- **호환성** — HTTP·STOMP 메시지 형식과 DB 구조를 유지하고 Java 테스트를 Rust로 이식
+- **로컬 교차 비교** — 동일한 311세션에서 Java와 Rust를 번갈아 실행. 두 구현의 하위 10% FPS는 각각 17.93과 19.99
+- **메모리 사용량** — Java 501 MB, Rust 102 MB. 동일 세션 수에서 두 구현을 비교한 값
+
+### 2. 매칭 시점의 덱으로 경기 시작
+
+- **[덱 선택](https://github.com/Apptive-Game-Team/ArcaneCastersGameRust/blob/03ece89ac7f6021458ac94eeb1dcaf254d0e956f/crates/server/src/deck/service/deck_service.rs#L50-L61)** — 로비에서 보낸 덱이 있으면 해당 구성을 사용하고, 없을 때만 저장된 덱 조회
+- **[검증](https://github.com/Apptive-Game-Team/ArcaneCastersGameRust/blob/03ece89ac7f6021458ac94eeb1dcaf254d0e956f/crates/server/src/deck/service/deck_service.rs#L63-L97)** — 카드 15장과 마법 ID의 유효성 확인. 중복 ID는 한 번만 조회한 뒤 원래 순서와 개수로 복원
+
+```rust
+let Some(deck_snapshot) = deck_snapshot else {
+    return self.get_participant_cards(participant_id);
+};
+self.validate_deck_snapshot(deck_snapshot)?;
+Ok(deck_snapshot.to_vec())
+```
+
+<a id="경기-유지"></a>
+
+### 3. 배포 중 기존 경기 유지
+
+- **중단 위험** — 경기 상태를 메모리에 저장하므로 컨테이너를 종료하면 진행 중인 경기도 중단
+- **전환 방식** — AWS 로드 밸런서의 연결 드레이닝을 경기 단위로 적용해 신규 배정과 구버전 종료 시점 분리
+
+![신버전이 상태 검사를 통과하면 신규 경기를 맡습니다. 구버전은 DRAINING으로 전환하고 마지막 경기가 끝나면 종료합니다.](docs/architecture/arcane-draining.svg)
+
+- **[ServerHealthRegistry](https://github.com/Apptive-Game-Team/ArcaneCastersLobby/blob/0c9cc297481d2a8d4fa9c23a5343f72b4fe2c7cd/src/main/kotlin/com/wordonline/matching/server/service/ServerHealthRegistry.kt#L99-L101)** — 상태 검사를 통과해도 `DRAINING` 서버는 신규 배정 후보에서 제외
+
+```kotlin
+fun availableServers(): List<Server> =
+    snapshot.filter { !it.isDraining && isHealthy(it.id) }
+```
+
+### 4. 게임 루프에서 반복되는 설정 조회 제거
+
+- **원인** — 일부 마법에는 반경 같은 설정이 없어 조회에 성공한 값만 캐싱하면 매 프레임 같은 키를 DB에서 재조회
+- **[설정 캐시](https://github.com/Apptive-Game-Team/ArcaneCastersGameRust/blob/03ece89ac7f6021458ac94eeb1dcaf254d0e956f/crates/data/src/game/parameter_service.rs#L71-L81)** — 시작할 때 전체 설정을 읽고, 목록에 없는 키는 추가 쿼리 없이 `Some(None)` 반환
+- **[갱신 실패 처리](https://github.com/Apptive-Game-Team/ArcaneCastersGameRust/blob/03ece89ac7f6021458ac94eeb1dcaf254d0e956f/crates/data/src/game/parameter_service.rs#L38-L61)** — 최초 로딩 실패 시 개별 조회 결과와 누락 여부를 캐싱. 갱신 실패 시 기존 목록 유지
+
+```rust
+let key = game_object.to_lowercase();
+if let Some(loaded) = self.loaded_map() {
+    return Some(loaded.get(&format!("{key}.{parameter}")).copied());
+}
+```
+
+### 5. 목적지별 경로 계산 공유
+
+- **[Flow Field](https://github.com/Apptive-Game-Team/ArcaneCastersGameRust/blob/03ece89ac7f6021458ac94eeb1dcaf254d0e956f/crates/sim/src/game/domain/object/component/mob/pathfinder/flow_field.rs#L92-L128)** — 유닛마다 경로를 다시 탐색하는 비용을 줄이기 위해 목적지부터 다익스트라로 각 칸의 이동 비용 계산
+- **[캐시 재사용](https://github.com/Apptive-Game-Team/ArcaneCastersGameRust/blob/03ece89ac7f6021458ac94eeb1dcaf254d0e956f/crates/sim/src/game/domain/object/component/mob/pathfinder/flow_field_navigation.rs#L276-L282)** — 같은 칸으로 이동하는 유닛이 계산 결과를 공유하고 [장애물 배치가 바뀌면](https://github.com/Apptive-Game-Team/ArcaneCastersGameRust/blob/03ece89ac7f6021458ac94eeb1dcaf254d0e956f/crates/sim/src/game/domain/object/component/mob/pathfinder/flow_field_navigation.rs#L172-L203) 캐시 초기화
+
+```rust
+fn field_for(&self, grid: &NavigationGrid, goal_cell: i32) -> Rc<FlowField> {
+    self.fields_by_goal_cell
+        .borrow_mut()
+        .entry(goal_cell)
+        .or_insert_with(|| Rc::new(FlowField::toward(grid, goal_cell)))
+        .clone()
+}
+```
+
+<a id="테스트"></a>
+
+## 테스트 전략
+
+| 테스트 | 확인하는 동작 |
+| --- | --- |
+| [덱 검증](https://github.com/Apptive-Game-Team/ArcaneCastersGameRust/blob/03ece89ac7f6021458ac94eeb1dcaf254d0e956f/crates/server/tests/session_creation_reads.rs#L104-L149) | 로비에서 받은 덱 우선 적용, 잘못된 덱 거부 |
+| [설정 캐시](https://github.com/Apptive-Game-Team/ArcaneCastersGameRust/blob/03ece89ac7f6021458ac94eeb1dcaf254d0e956f/crates/data/src/game/parameter_service.rs#L207-L250) | 일괄 조회와 개별 조회 전환, 갱신 실패 시 기존 값 유지 |
+| [경로 탐색](https://github.com/Apptive-Game-Team/ArcaneCastersGameRust/blob/03ece89ac7f6021458ac94eeb1dcaf254d0e956f/crates/sim/tests/flow_field_navigation.rs#L388-L455) | 다리 경유, 지형 변경, 공중 유닛의 직선 이동 |
+| [게임 루프 감시](https://github.com/Apptive-Game-Team/ArcaneCastersGameRust/blob/03ece89ac7f6021458ac94eeb1dcaf254d0e956f/crates/server/tests/game_loop_watchdog.rs#L54-L99) | 멈춘 경기만 종료하고 정상 경기의 프레임 속도 보고 |
+| [신규 경기 배정 테스트](https://github.com/Apptive-Game-Team/ArcaneCastersLobby/blob/0c9cc297481d2a8d4fa9c23a5343f72b4fe2c7cd/src/test/kotlin/com/wordonline/matching/server/service/GameServerManagementServiceTest.kt#L90-L101) | 두 서버가 모두 상태 검사에 통과해도 `DRAINING` 서버를 제외하고 `ACTIVE` 서버에만 배정하는지 확인합니다. |
+
+<a id="게임-서버-부하-테스트"></a>
+
+### 이전 구현의 성능 측정 기록
+
+<details>
+<summary>이전 Java 서버의 카드 일괄 지급과 SQL 측정 결과</summary>
+
+- **개편 전 [카드 초기화 코드](https://github.com/Apptive-Game-Team/ArcaneCastersGame/blob/90dd225f5b25c11aeec23d0d00d3f1c4a7247814/src/main/java/com/wordonline/server/deck/service/DeckService.java#L28-L43)** — 카드 ID 1부터 10까지 직접 지정해 종류별로 3장씩 지급
 - **문제** — 새 카드마다 코드 변경 필요. 카드 종류만큼 DB 요청 발생
 - **[카드 지급 쿼리](https://github.com/Apptive-Game-Team/ArcaneCastersGame/blob/90dd225f5b25c11aeec23d0d00d3f1c4a7247814/src/main/java/com/wordonline/server/deck/repository/DeckRepository.java#L153-L159)** — `INSERT SELECT`로 `cards` 전체를 읽어 일괄 지급. 보유 카드에는 `ON CONFLICT`로 수량 합산
 
@@ -121,22 +199,11 @@ DO UPDATE SET count = user_cards.count + EXCLUDED.count;
 
 - **측정 범위** — 카드 지급 SQL만 포함. 가입 처리와 기본 덱 생성 시간 제외
 
-### 2. 게임 루프에서 전투 설정 조회 대기 제거
+</details>
 
-- **갱신 주기** — Java 서버가 50ms마다 전투 상태 갱신
-- **원인** — 반경처럼 일부 마법에만 있는 설정을 찾을 때 캐시에 값이 없으면 매번 JDBC 응답 대기
-- **[ParameterService](https://github.com/Apptive-Game-Team/ArcaneCastersGame/blob/293c0bbf20c721932191a93e8762824944cf630a/src/main/java/com/wordonline/server/game/service/ParameterService.java#L49-L82)** — 서버 시작 시 전체 설정을 한 번에 로드
-- **누락된 설정 처리** — 전체 목록을 읽었다면 키가 없어도 추가 DB 조회 생략
+<details>
+<summary>Java 서버의 설정 캐싱과 부하 테스트</summary>
 
-```java
-Map<String, Double> loaded = loadedParameters;
-if (loaded != null) {
-    return Optional.ofNullable(loaded.get(objectKey + "." + parameterName));
-}
-```
-
-- **최초 로딩 실패** — 개별 조회로 전환하고 값이 없는 결과도 캐싱
-- **설정 갱신 실패** — 새 목록을 읽을 때까지 이전 설정 유지
 - **미국 서버 측정** — 캐싱 적용 후 시전 응답은 단축됐으나 재시작 직후 첫 경기 준비 시간은 증가
 - **추가 변경** — 경기 준비 중 DB 조회를 기다리는 코드 제거
 
@@ -147,45 +214,6 @@ if (loaded != null) {
 | 프레임 사이 최대 간격 | 16.0초 | 97 ms | 98 ms |
 
 - **측정 범위** — 여러 변경을 함께 적용한 서버 비교. 시전 응답은 요청부터 응답까지 걸린 시간
-
-<a id="경기-유지"></a>
-
-### 3. 배포 중 기존 경기 유지
-
-- **중단 위험** — 경기 상태를 메모리에 저장하므로 컨테이너를 종료하면 진행 중인 경기도 중단
-- **전환 방식** — AWS 로드 밸런서의 연결 드레이닝을 경기 단위로 적용해 신규 배정과 구버전 종료 시점 분리
-
-![신버전이 상태 검사를 통과하면 신규 경기를 맡습니다. 구버전은 DRAINING으로 전환하고 마지막 경기가 끝나면 종료합니다.](docs/architecture/arcane-draining.svg)
-
-- **[ServerHealthRegistry](https://github.com/Apptive-Game-Team/ArcaneCastersLobby/blob/0c9cc297481d2a8d4fa9c23a5343f72b4fe2c7cd/src/main/kotlin/com/wordonline/matching/server/service/ServerHealthRegistry.kt#L99-L101)** — 상태 검사를 통과해도 `DRAINING` 서버는 신규 배정 후보에서 제외
-
-```kotlin
-fun availableServers(): List<Server> =
-    snapshot.filter { !it.isDraining && isHealthy(it.id) }
-```
-
-### 4. 같은 목적지로 이동하는 유닛의 경로 계산 공유
-
-- **기존 방식** — 같은 목적지로 가는 유닛마다 A* 탐색 반복
-- **[Flow Field](https://github.com/Apptive-Game-Team/ArcaneCastersGame/pull/91)** — 목적지에서 다익스트라로 각 칸의 이동 비용을 계산하고 목적지 칸별로 캐싱. 장애물 배치가 바뀌면 캐시 무효화
-- **224세션 부하 비교** — 직선 이동과 바위 8개를 배치한 Flow Field 환경에서 하위 10% FPS는 각각 19.57과 18.84, 메모리는 396 MiB와 412 MiB
-
-### 5. Java 게임 서버의 Rust 전환
-
-- **호환성** — HTTP·STOMP 메시지 형식과 DB 구조를 유지하고 Java 테스트를 Rust로 이식
-- **로컬 교차 비교** — 동일한 311세션에서 Java와 Rust를 번갈아 실행. 두 구현의 하위 10% FPS는 각각 17.93과 19.99
-- **메모리 사용량** — Java 501 MB, Rust 102 MB. 동일 세션 수에서 두 구현을 비교한 값
-
-<a id="테스트"></a>
-
-## 테스트 전략
-
-| 테스트 | 확인하는 동작 |
-| --- | --- |
-| [설정 캐시 테스트](https://github.com/Apptive-Game-Team/ArcaneCastersGame/blob/293c0bbf20c721932191a93e8762824944cf630a/src/test/java/com/wordonline/server/game/service/ParameterServiceTest.java#L87-L132) | 일괄 로딩 후 개별 조회를 생략하는지, 최초 로딩과 갱신 실패 시 각각 올바른 값을 반환하는지 확인합니다. |
-| [신규 경기 배정 테스트](https://github.com/Apptive-Game-Team/ArcaneCastersLobby/blob/0c9cc297481d2a8d4fa9c23a5343f72b4fe2c7cd/src/test/kotlin/com/wordonline/matching/server/service/GameServerManagementServiceTest.kt#L90-L101) | 두 서버가 모두 상태 검사에 통과해도 `DRAINING` 서버를 제외하고 `ACTIVE` 서버에만 배정하는지 확인합니다. |
-
-<a id="게임-서버-부하-테스트"></a>
 
 ### Java 서버 부하 테스트
 
@@ -200,6 +228,10 @@ fun availableServers(): List<Server> =
 | 게임 루프 | 10초를 넘는 정지나 감시기에 의한 종료가 없음 |
 | 메모리 | 메모리 부족에 따른 컨테이너 종료나 JVM 오류가 없음 |
 
+- **[경로 탐색 비교](https://github.com/Apptive-Game-Team/ArcaneCastersGame/pull/91)** — 224세션에서 직선 이동과 바위 8개를 배치한 Flow Field 비교. 하위 10% FPS는 각각 19.57과 18.84, 메모리는 396 MiB와 412 MiB
+
+</details>
+
 <a id="시작하기"></a>
 
 ## 시작하기
@@ -213,12 +245,12 @@ git clone --recursive https://github.com/Apptive-Game-Team/ArcaneCasters.git
 cd ArcaneCasters
 ```
 
-- **선택 복제** — 공개된 클라이언트, 로비, DB 구조만 확인 가능. 전투 서버 실행에는 추가 모듈 필요
+- **선택 복제** — 클라이언트, 게임 서버, 로비, DB 모듈만 초기화
 
 ```bash
 git clone https://github.com/Apptive-Game-Team/ArcaneCasters.git
 cd ArcaneCasters
-git submodule update --init client lobby database
+git submodule update --init client game lobby database
 ```
 
 - **루트만 복제한 경우** — 전체 저장소 권한 확인 후 서브모듈 초기화
@@ -232,10 +264,18 @@ git submodule update --init --recursive
 
 ### 주요 명령
 
+- **게임 서버** — Rust stable과 Cargo 사용. 실행 전 `game/.env`에 로컬 DB와 서비스 설정 준비
+
+```bash
+cd game
+cargo test --workspace --locked
+cargo run --locked -p ac-game-server --bin ac-game
+```
+
 - **Spring 백엔드** — 모듈에 포함된 Gradle Wrapper 사용
 
 ```bash
-cd game        # 또는 lobby, account, admin
+cd lobby       # 또는 account, admin
 ./gradlew test
 ./gradlew bootRun
 ```
@@ -270,7 +310,8 @@ npm run dev
 
 ### 환경 설정
 
-- **설정 파일** — 각 모듈의 `src/main/resources/application.yml`과 선택 사항인 로컬 `.env`
+- **게임 서버** — [프로세스 환경 변수와 로컬 설정](https://github.com/Apptive-Game-Team/ArcaneCastersGameRust/blob/03ece89ac7f6021458ac94eeb1dcaf254d0e956f/crates/server/src/config/property_source.rs#L35-L48) 중 환경 변수 우선 적용
+- **Spring 서비스** — 각 모듈의 `src/main/resources/application.yml`과 선택 사항인 로컬 `.env`
 - **주요 항목** — 포트, DB 접속 정보, 서비스 URL, Redis 설정, 인증 키
 - **보안** — `.env`와 인증 정보 커밋 금지
 - **스키마 변경** — [`database`](database/)의 `migration/`에 추가. 서비스 내부 테스트·초기화 SQL과 공통 마이그레이션 이력 분리
