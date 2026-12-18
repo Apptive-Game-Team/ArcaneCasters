@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="316" viewBox="0 0 1000 316" role="img" aria-labelledby="desc">
+<title id="desc">Unity 클라이언트가 로비에서 경기 접속 정보를 받아 게임 서버와 직접 전투 정보를 주고받습니다.</title>
+<!-- Simple Icons 13.21.0 · https://github.com/simple-icons/simple-icons/tree/13.21.0/icons -->
+<defs><marker id="a" markerWidth="7" markerHeight="7" refX="7" refY="3.5" orient="auto"><path fill="#566470" d="M0 0L7 3.5L0 7Z"/></marker></defs>
+<rect width="1000" height="316" fill="white"/>
+<g font-family="Arial, Malgun Gothic, sans-serif">
+<path transform="translate(85 104) scale(2.50000)" fill="#24292e" d="m12.9288 4.2939 3.7997 2.1929c.1366.077.1415.2905 0 .3675l-4.515 2.6076a.4192.4192 0 0 1-.4246 0L7.274 6.8543c-.139-.0745-.1415-.293 0-.3675l3.7972-2.193V0L1.3758 5.5977V16.793l3.7177-2.1456v-4.3858c-.0025-.1565.1813-.2682.318-.1838l4.5148 2.6076a.4252.4252 0 0 1 .2136.3676v5.2127c.0025.1565-.1813.2682-.3179.1838l-3.7996-2.1929-3.7178 2.1457L12 24l9.6954-5.5977-3.7178-2.1457-3.7996 2.1929c-.1341.082-.3229-.0248-.3179-.1838V13.053c0-.1565.087-.2956.2136-.3676l4.5149-2.6076c.134-.082.3228.0224.3179.1838v4.3858l3.7177 2.1456V5.5977L12.9288 0Z"/>
+<text x="115" y="190" font-size="19" fill="#1e2b38" text-anchor="middle">Unity 클라이언트</text>
+<path transform="translate(835 37) scale(2.08333)" fill="#58a52e" d="m23.693 10.7058-4.73-8.1844c-.4094-.7106-1.4166-1.2942-2.2402-1.2942H7.2725c-.819 0-1.8308.5836-2.2402 1.2942L.307 10.7058c-.4095.7106-.4095 1.873 0 2.5837l4.7252 8.189c.4094.7107 1.4166 1.2943 2.2402 1.2943h9.455c.819 0 1.826-.5836 2.2402-1.2942l4.7252-8.189c.4095-.7107.4095-1.8732 0-2.5838zM10.9763 5.7547c0-.5365.4377-.9742.9742-.9742s.9742.4377.9742.9742v5.8217c0 .5366-.4377.9742-.9742.9742s-.9742-.4376-.9742-.9742zm.9742 12.4294c-3.6427 0-6.6077-2.965-6.6077-6.6077.0047-2.0896.993-4.0521 2.6685-5.304a.8657.8657 0 0 1 1.2142.1788.8657.8657 0 0 1-.1788 1.2143c-2.1602 1.6048-2.612 4.6592-1.0072 6.8194 1.6049 2.1603 4.6593 2.612 6.8195 1.0072 1.2378-.9177 1.9673-2.372 1.9673-3.9157a4.8972 4.8972 0 0 0-1.9861-3.925c-.386-.2824-.466-.8284-.1836-1.2143.2824-.386.8283-.466 1.2143-.1835 1.6895 1.2471 2.6826 3.2238 2.6873 5.3228 0 3.6474-2.965 6.6077-6.6077 6.6077z"/>
+<text x="860" y="113" font-size="19" fill="#1e2b38" text-anchor="middle">로비 서버</text>
+<text x="860" y="137" font-size="16" fill="#445464" text-anchor="middle">매칭 · 경기 배정</text>
+<path transform="translate(835 193) scale(2.08333)" fill="white" stroke="#34577d" stroke-linejoin="round" stroke-width="1.25" d="M5 6H19Q22 6 23 18Q23 22 17 16H7Q1 22 1 18Q2 6 5 6ZM5 11H10M7.5 8.5V13.5M15 12H16M18 10H19"/>
+<text x="860" y="269" font-size="19" fill="#1e2b38" text-anchor="middle">게임 서버</text>
+<text x="860" y="293" font-size="16" fill="#445464" text-anchor="middle">전투 상태 관리</text>
+<path fill="none" stroke="#566470" stroke-width="1.8" d="M115 87V50H804" marker-end="url(#a)"/>
+<text x="464" y="37" font-size="18" fill="#1e2b38" text-anchor="middle">1. 덱 선택 · 매칭 요청</text>
+<path fill="none" stroke="#566470" stroke-width="1.8" d="M804 74H180V118H163" marker-end="url(#a)"/>
+<text x="464" y="99" font-size="18" fill="#1e2b38" text-anchor="middle">2. 경기 접속 정보</text>
+<path fill="none" stroke="#566470" stroke-width="1.8" d="M165 153H240V206H804" marker-end="url(#a)"/>
+<text x="513" y="192" font-size="18" fill="#1e2b38" text-anchor="middle">3. 경기 참가 · 마법 카드와 조준 정보</text>
+<path fill="none" stroke="#566470" stroke-width="1.8" d="M804 230H115V209" marker-end="url(#a)"/>
+<text x="463" y="257" font-size="18" fill="#1e2b38" text-anchor="middle">4. 전투 상태 갱신</text>
+</g></svg>
