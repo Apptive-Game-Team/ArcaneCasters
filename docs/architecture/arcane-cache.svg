@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="228" viewBox="0 0 1000 228" role="img" aria-labelledby="desc">
+<title id="desc">반경 설정이 빠진 마법을 반복 조회할 때, 전체 설정을 미리 읽으면 게임 루프에서 같은 키로 DB를 다시 조회하지 않습니다.</title>
+<!-- Simple Icons 13.21.0 · https://github.com/simple-icons/simple-icons/tree/13.21.0/icons -->
+<defs><marker id="a" markerWidth="7" markerHeight="7" refX="7" refY="3.5" orient="auto"><path fill="#566470" d="M0 0L7 3.5L0 7Z"/></marker></defs>
+<rect width="1000" height="228" fill="white"/>
+<g font-family="Arial, Malgun Gothic, sans-serif">
+<text x="105" y="68" font-size="19" fill="#1e2b38" text-anchor="middle">존재하는 값만 캐시</text>
+<rect x="214" y="28" width="210" height="68" fill="#fdf3ec" stroke="#954421"/>
+<text x="319" y="56" font-size="19" fill="#954421" text-anchor="middle">프레임 1</text>
+<text x="319" y="81" font-size="16" fill="#1e2b38" text-anchor="middle">DB 조회 · 값 없음</text>
+<path fill="none" stroke="#566470" stroke-width="1.8" d="M424 62H488" marker-end="url(#a)"/>
+<rect x="490" y="28" width="210" height="68" fill="#fdf3ec" stroke="#954421"/>
+<text x="595" y="56" font-size="19" fill="#954421" text-anchor="middle">프레임 2</text>
+<text x="595" y="81" font-size="16" fill="#1e2b38" text-anchor="middle">DB 조회 · 값 없음</text>
+<path fill="none" stroke="#566470" stroke-width="1.8" d="M700 62H764" marker-end="url(#a)"/>
+<rect x="766" y="28" width="210" height="68" fill="#fdf3ec" stroke="#954421"/>
+<text x="871" y="56" font-size="19" fill="#954421" text-anchor="middle">프레임 3</text>
+<text x="871" y="81" font-size="16" fill="#1e2b38" text-anchor="middle">DB 조회 · 값 없음</text>
+<text x="105" y="172" font-size="19" fill="#1e2b38" text-anchor="middle">전체 설정 캐시</text>
+<rect x="214" y="132" width="210" height="68" fill="#edf8f4" stroke="#146859"/>
+<text x="319" y="160" font-size="19" fill="#146859" text-anchor="middle">프레임 1</text>
+<text x="319" y="185" font-size="16" fill="#1e2b38" text-anchor="middle">캐시에서 누락 확인</text>
+<path fill="none" stroke="#566470" stroke-width="1.8" d="M424 166H488" marker-end="url(#a)"/>
+<rect x="490" y="132" width="210" height="68" fill="#edf8f4" stroke="#146859"/>
+<text x="595" y="160" font-size="19" fill="#146859" text-anchor="middle">프레임 2</text>
+<text x="595" y="185" font-size="16" fill="#1e2b38" text-anchor="middle">캐시에서 누락 확인</text>
+<path fill="none" stroke="#566470" stroke-width="1.8" d="M700 166H764" marker-end="url(#a)"/>
+<rect x="766" y="132" width="210" height="68" fill="#edf8f4" stroke="#146859"/>
+<text x="871" y="160" font-size="19" fill="#146859" text-anchor="middle">프레임 3</text>
+<text x="871" y="185" font-size="16" fill="#1e2b38" text-anchor="middle">캐시에서 누락 확인</text>
+</g></svg>
