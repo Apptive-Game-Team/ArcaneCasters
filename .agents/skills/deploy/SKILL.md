@@ -38,17 +38,16 @@ pull requests. Preserve every local checkout and working tree.
 
 ## Versioned Components
 
-Only these six repositories carry a version, and only they get a bump, tag, and
+Only these five repositories carry a version, and only they get a bump, tag, and
 release. Every other repository is promoted without any of the three.
 
 | Path | Version file | Kind |
 |---|---|---|
-| `game` | `build.gradle` | `gradle` |
+| `game` | `Cargo.toml` | `cargo` |
 | `lobby` | `build.gradle` | `gradle` |
 | `account` | `build.gradle` | `gradle` |
 | `admin` | `build.gradle` | `gradle` |
 | `client` | `ProjectSettings/ProjectSettings.asset` | `unity` |
-| `game-rust` | `Cargo.toml` | `cargo` |
 
 `cargo`: the version is the `[workspace.package] version` line of the root
 `Cargo.toml`. Every workspace crate repeats it in `Cargo.lock`, and the image

@@ -16,8 +16,7 @@ Module-specific instructions supplement this file. When instructions conflict, t
 ## 2. Module Map
 
 - `client/`: Unity web and desktop client
-- `game/`: Spring Boot in-game server (Java; frozen to bug fixes while `game-rust/` replaces it)
-- `game-rust/`: Rust port of the in-game server, the same HTTP, STOMP and database contracts as `game/`
+- `game/`: Rust game server (ArcaneCastersGameRust), using the HTTP, STOMP and database contracts of the archived Java server
 - `lobby/`: Spring Boot matchmaking and lobby server
 - `account/`: Spring Boot authentication and key-value server
 - `admin/`: Spring Boot administration web server
@@ -96,7 +95,7 @@ Do not commit a parent-repository submodule pointer that references an unpublish
 
 ### Submodule branch tracking
 
-`game`, `game-rust`, `lobby`, `client`, `database`, and `admin` track their own `dev` branch. `.gitmodules` records `branch = dev` for those six, so `git submodule update --remote` follows it. Update and commit the pointer here every time a submodule pull request merges into that submodule's `dev`.
+`game`, `lobby`, `client`, `database`, and `admin` track their own `dev` branch. `.gitmodules` records `branch = dev` for those five, so `git submodule update --remote` follows it. Update and commit the pointer here every time a submodule pull request merges into that submodule's `dev`.
 
 `account`, `website`, and `infra` also track `dev`: `.gitmodules` leaves them without an explicit `branch =` line, so `git submodule update --remote` follows each submodule's own default branch, which is `dev`.
 
@@ -104,8 +103,7 @@ Do not commit a parent-repository submodule pointer that references an unpublish
 
 Deployable components use independent Semantic Versions:
 
-- `game/build.gradle`: game server
-- `game-rust/Cargo.toml` (`[workspace.package] version`, mirrored in `Cargo.lock`): Rust game server
+- `game/Cargo.toml` (`[workspace.package] version`, mirrored in `Cargo.lock`): Rust game server
 - `lobby/build.gradle`: lobby server
 - `account/build.gradle`: account server
 - `admin/build.gradle`: admin server
@@ -122,8 +120,7 @@ promoted in that release: MAJOR for a `!` marker or a `BREAKING CHANGE` trailer,
 MINOR for `feat:`, PATCH otherwise. Write accurate commit types; they are the
 only input to the released version number.
 
-Do not use `-SNAPSHOT` for deployable versions. Server builds embed their Gradle
-version through Spring Boot build info; do not maintain a second version value.
+Do not use `-SNAPSHOT` for deployable versions. The Rust server uses CARGO_PKG_VERSION and Spring services use Gradle build info. Do not maintain a second version value.
 
 ## 8. Branch Tracks
 

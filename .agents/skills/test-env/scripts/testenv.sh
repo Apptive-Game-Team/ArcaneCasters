@@ -25,7 +25,7 @@ PG_CONTAINER=$LOCAL_INSTANCE-db
 REDIS_CONTAINER=$LOCAL_INSTANCE-redis
 DUMP_VOLUME=$LOCAL_INSTANCE-dumps
 
-# game and lobby take their database settings as Spring command-line arguments,
+# game uses process environment variables and lobby uses Spring arguments,
 # which outrank the module .env. account and admin are wired through .env
 # instead, so they must be env-patched before they can be served.
 ARGS_MODULES="game lobby"
@@ -538,26 +538,43 @@ module_env_pairs() {
   esac
 }
 
+require_launcher() {
+  if [ "$1" = game ]; then
+    [ -f "$ROOT/game/Cargo.toml" ] || die "Initialize the Rust game submodule first."
+    command -v cargo >/dev/null || die "cargo is required to build the game server."
+  else
+    [ -x "$ROOT/$1/gradlew" ] || die "$1/gradlew not found. Initialize submodules first."
+  fi
+}
+
+# Only the game process receives the local database settings.
+game_launch() {
+  local settings=(
+    "PORT=$LOCAL_GAME_PORT" "EXTERNAL_PORT=$LOCAL_GAME_PORT"
+    "DOMAIN=$LOCAL_GAME_DOMAIN" "MANAGEMENT_PORT=$(module_management_port game)"
+    "DATABASE_URL=$(local_jdbc_url "$LOCAL_DB_NAME")"
+    "DATABASE_USER=$LOCAL_DB_USER" "DATABASE_PW=$LOCAL_DB_PASSWORD"
+  )
+  local build=(cargo build --locked -p ac-game-server --bin ac-game --target-dir "$ROOT/game/target")
+  local binary="$ROOT/game/target/debug/ac-game"
+  if [ "$1" = print ]; then
+    printf 'cd %q && ' "$ROOT/game"
+    printf '%q ' "${build[@]}"
+    printf '&& '
+    printf '%q ' "${settings[@]}"
+    printf '%q\n' "$binary"
+    return
+  fi
+  cd "$ROOT/game" || exit 1
+  "${build[@]}" || exit 1
+  export "${settings[@]}"
+  exec "$binary"
+}
+
 # Prints Spring command-line arguments, which outrank the module's .env file.
 module_boot_args() {
   case $1 in
-    game)
-      # Both, always. `server.port` is where this process listens; `server.external-port`
-      # is what it writes into `servers`, which is the port the lobby hands the client as
-      # webSocketUrl. Pinning only the first leaves the client dialling a port nothing is
-      # bound to, and the only symptom is a connection that never completes.
-      printf -- '--server.port=%s ' "$LOCAL_GAME_PORT"
-      printf -- '--server.external-port=%s ' "$LOCAL_GAME_PORT"
-      printf -- '--management.server.port=%s ' "$(module_management_port game)"
-      printf -- '--spring.datasource.url=%s ' "$(local_jdbc_url "$LOCAL_DB_NAME")"
-      printf -- '--spring.datasource.username=%s ' "$LOCAL_DB_USER"
-      printf -- '--spring.datasource.password=%s ' "$LOCAL_DB_PASSWORD"
-      # The address the game server writes into `servers.domain`, which the lobby
-      # hands the client as `webSocketUrl`. It must be the IPv4 literal; see
-      # retire_foreign_game_servers below for what `localhost` costs. Overriding it
-      # here means the module .env can keep whatever it holds.
-      printf -- '--server.domain=%s' "$LOCAL_GAME_DOMAIN"
-      ;;
+    game) return 0 ;;
     lobby)
       printf -- '--server.port=%s ' "$LOCAL_LOBBY_PORT"
       printf -- '--management.server.port=%s ' "$(module_management_port lobby)"
@@ -635,7 +652,7 @@ serve() {
     *" $module "*) : ;;
     *) die "serve supports only: $SERVE_MODULES" ;;
   esac
-  [ -x "$ROOT/$module/gradlew" ] || die "$module/gradlew not found. Initialize submodules first."
+  require_launcher "$module"
 
   # account and admin read their database settings from .env only, so serving
   # them before env-patch would silently point them at whatever the checked-out
@@ -645,7 +662,7 @@ serve() {
       module_is_patched "$module" || \
         die "$module is not wired to the clone. Run: $0 env-patch $module" ;;
   esac
-  # Only the database settings are overridden on the command line. Ports, JWT
+  # Database settings and local ports override the module defaults. JWT
   # keys and service URLs still come from the module's own .env, which is
   # gitignored and so absent from a fresh submodule clone.
   [ -f "$ROOT/$module/.env" ] || die "$module/.env not found. The server needs it for PORT, JWT keys and service URLs; this skill only overrides the database settings."
@@ -661,7 +678,7 @@ serve() {
   # Another checkout of the same module, or another session, can already hold
   # this module's application port. Detection above is scoped to this ROOT on
   # purpose so the skill never kills someone else's server — which means the
-  # collision only surfaces at the end of a multi-minute Gradle build, as
+  # collision only surfaces at the end of a multi-minute build, as
   # "Port <n> was already in use". Catch it now instead.
   local app_port holder
   app_port=$(module_app_port "$module")
@@ -683,8 +700,10 @@ $module/.env, which this skill no longer reads for game or lobby."
   # inherits the caller's stdout. Without this, `up` appears to hang forever:
   # the script has finished, but a pipe reading its output stays open as long
   # as the server holds the write end. `exec` replaces the subshell with
-  # gradlew so the recorded pid is the launcher itself, not a wrapper shell.
-  if [ -n "$args" ]; then
+  # the Rust binary or Gradle launcher, retaining the recorded PID.
+  if [ "$module" = game ]; then
+    ( game_launch run ) </dev/null >"$logfile" 2>&1 &
+  elif [ -n "$args" ]; then
     ( cd "$ROOT/$module" && exec ./gradlew bootRun --args="$args" ) \
       </dev/null >"$logfile" 2>&1 &
   else
@@ -701,7 +720,13 @@ $module/.env, which this skill no longer reads for game or lobby."
 # JVM, so the recorded pid is never the whole story. Everything is matched by
 # absolute path under this module directory, which cannot collide with an
 # unrelated process or with a server started from another checkout.
-module_process_pattern() { printf '%s/%s/(gradle/wrapper|build/classes|bin/main)' "$ROOT" "$1"; }
+module_process_pattern() {
+  if [ "$1" = game ]; then
+    printf '%s/game/target/debug/ac-game$' "$ROOT"
+    return
+  fi
+  printf '%s/%s/(gradle/wrapper|build/classes|bin/main)' "$ROOT" "$1"
+}
 
 module_running() {
   local pid=$1
@@ -766,7 +791,7 @@ cmd_up() {
       *" $module "*) : ;;
       *) die "unknown module in --with: $module (expected one of: $SERVE_MODULES)" ;;
     esac
-    [ -x "$ROOT/$module/gradlew" ] || die "$module/gradlew not found. Initialize submodules first."
+    require_launcher "$module"
     [ -f "$ROOT/$module/.env" ] || die "$module/.env not found. The server needs it for PORT, JWT keys and service URLs."
     case " $ENV_MODULES " in
       *" $module "*)
@@ -845,7 +870,7 @@ port_holder() {
   printf '%s' "$out"
 }
 
-# game and lobby are pinned by module_boot_args, so their .env PORT= line never
+# game_launch and module_boot_args pin the game and lobby ports, so their .env PORT= line never
 # decides where they listen and must not be consulted here either - the collision
 # check and the port map would otherwise report a port nothing is bound to.
 # account and admin take no --server.port, so they still come from .env.
@@ -901,6 +926,10 @@ cmd_run_cmd() {
 
   # Printed on stdout, unlike every other message, so it can be piped or copied
   # without the surrounding log lines.
+  if [ "$module" = game ]; then
+    game_launch print
+    return
+  fi
   printf 'cd %s && ./gradlew bootRun --args="%s"\n' "$ROOT/$module" "$(module_boot_args "$module")"
 }
 

@@ -63,8 +63,17 @@ source label 과 host, database 이름만 보여줍니다.
 
 ## 여러 component 의 branch 맞추기
 
+### Rust 게임 서버로 전환한 뒤 기존 작업 폴더 처리
+
+- 기존 `game/`의 Java 파일과 `game-rust/`의 미커밋 작업은 원래 폴더에 보관
+- 별도 디렉터리에 상위 저장소를 새로 복제한 뒤 `git submodule update --init game` 실행
+- `git -C game remote get-url origin`에서 `Apptive-Game-Team/ArcaneCastersGameRust` 확인
+- Rust 툴체인과 Cargo 설치 후 로컬 설정은 새 `game/.env`에서 관리
+
+### 서브모듈 구성
+
 이 저장소는 `game`, `lobby`, `client`, `database`, `admin`, `account`,
-`website`, `infra`, `game-rust` 아홉 개 submodule 로 나뉘어 있습니다. 기능 하나가 이 중
+`website`, `infra`, `bot` 아홉 개 서브모듈로 나뉘어 있습니다. 기능 하나가 이 중
 여러 submodule 에 걸쳐 있을 때, 각 component 가 지금 어느 branch 에 있는지
 한 번에 보고 맞추거나, 나중에 다시 쓰려고 그 조합을 이름 붙여 저장하려면
 `./dev branch` 를 씁니다. subcommand 는 `show`, `use`, `save`, `load`,
