@@ -12,7 +12,7 @@
 
 **ArcaneCasters** — 마법 카드로 덱을 구성해 실시간으로 대전하는 멀티플레이어 게임
 
-[게임 플레이](https://theevilent.itch.io/arcane-casters) · [시스템 구성](#한-판이-진행되는-과정) · [배포](#배포-아키텍처) · [기술 스택](#저장소-구조) · [서버 구현](#서버-구현) · [기술적 과제](#기술적-과제) · [테스트](#테스트) · [개발 환경](#시작하기)
+[게임 플레이](https://theevilent.itch.io/arcane-casters) · [시스템 구성](#한-판이-진행되는-과정) · [배포](#배포-아키텍처) · [기술 스택](#저장소-구조) · [핵심 설계](#핵심-설계) · [테스트](#테스트) · [개발 환경](#시작하기)
 
 ### 핵심 특징
 
@@ -47,14 +47,14 @@
 
 ### 게임 서버의 경기 단위 블루·그린 배포
 
-게임 서버는 경기 상태를 메모리에 저장합니다. 진행 중인 경기를 유지하기 위해 **신규 경기 배정과 구버전 종료 시점**을 분리합니다.
+게임 서버가 경기 상태를 메모리에 보관하므로 배포 중에도 기존 경기의 연결을 유지해야 합니다.
 
 ![신버전이 상태 검사를 통과하면 로비에서 신규 경기를 배정하고, 구버전은 DRAINING 상태로 기존 경기를 마친 뒤 종료하는 과정](docs/architecture/arcane-draining.svg)
 
 - **[신버전 기동](https://github.com/Apptive-Game-Team/ArcaneCastersInfra/blob/14afa5e6f2a08f82978b09c34ddf9653d4b37500/swap.sh#L365-L384)** — 빈 슬롯에 새 컨테이너를 실행하고 상태 검사에 실패하면 기존 서버 유지
-- **[배정 전환](#경기-유지)** — 로비에서 신규 경기만 신버전에 배정. 기존 클라이언트는 구버전과의 연결 유지
+- **[배정 전환](#경기-유지)** — 로비에서 신규 경기만 신버전에 배정
 - **[구버전 종료](https://github.com/Apptive-Game-Team/ArcaneCastersInfra/blob/14afa5e6f2a08f82978b09c34ddf9653d4b37500/swap.sh#L247-L275)** — 마지막 경기가 끝나면 종료. 일반 배포에서는 대기 시간 초과 시 남은 경기도 중단될 수 있음
-- **적용 범위** — 두 슬롯을 사용하는 환경의 전환 예시. [Rust 전용 개발 환경](https://github.com/Apptive-Game-Team/ArcaneCastersInfra/blob/14afa5e6f2a08f82978b09c34ddf9653d4b37500/slots/dev-game-rust.yml)은 단일 컨테이너로 실행
+- **예외** — [Rust 전용 개발 환경](https://github.com/Apptive-Game-Team/ArcaneCastersInfra/blob/14afa5e6f2a08f82978b09c34ddf9653d4b37500/slots/dev-game-rust.yml)은 단일 컨테이너로 실행
 
 <details>
 <summary>서비스별 Docker 이미지와 DB 배포 설정</summary>
@@ -106,25 +106,20 @@
 
 <a id="서버-구현"></a>
 
-## 서버 주요 기능
-
-| 기능 | 담당 서버 | 처리 방식 |
-| --- | --- | --- |
-| 경기 배정 | 로비 서버 | 상태 검사에 통과한 서버 중 새 경기를 받을 수 있는 서버 선택 |
-| 전투 진행 | 게임 서버 | 시전 요청을 처리하고 경기 상태를 메모리에서 갱신 |
-| 전투 설정 관리 | 게임 서버 | 전투에 필요한 마법별 설정값 조회 및 갱신 |
-
-- **게임 서버** — [Rust 구현](https://github.com/Apptive-Game-Team/ArcaneCastersGameRust) · [이전 Java 구현](https://github.com/Apptive-Game-Team/ArcaneCastersGame)
-
 <a id="기술적-과제"></a>
 
-## 기술적 도전과 해결
+## 핵심 설계
 
 ### 1. Java 게임 서버의 Rust 전환
 
+- **게임 서버** — [Rust 구현](https://github.com/Apptive-Game-Team/ArcaneCastersGameRust) · [이전 Java 구현](https://github.com/Apptive-Game-Team/ArcaneCastersGame)
 - **호환성** — HTTP·STOMP 메시지 형식과 DB 구조를 유지하고 Java 테스트를 Rust로 이식
-- **로컬 교차 비교** — 동일한 311세션에서 Java와 Rust를 번갈아 실행. 두 구현의 하위 10% FPS는 각각 17.93과 19.99
-- **메모리 사용량** — Java 501 MB, Rust 102 MB. 동일 세션 수에서 두 구현을 비교한 값
+- **로컬 부하 테스트** — 311세션에서 Java와 Rust를 번갈아 실행
+
+| 측정 항목 | Java | Rust |
+| --- | ---: | ---: |
+| 하위 10% FPS | 17.93 | 19.99 |
+| 메모리 사용량 | 501 MB | 102 MB |
 
 ### 2. 매칭 시점의 덱으로 경기 시작
 
@@ -156,7 +151,9 @@ fun availableServers(): List<Server> =
 
 ### 4. 게임 루프에서 반복되는 설정 조회 제거
 
-- **원인** — 일부 마법에는 반경 같은 설정이 없어 조회에 성공한 값만 캐싱하면 매 프레임 같은 키를 DB에서 재조회
+![반경 설정이 없는 마법을 매 프레임 조회할 때의 DB 접근 비교](docs/architecture/arcane-cache.svg)
+
+- **원인** — 일부 마법은 반경 설정이 없어 조회에 성공한 값만 캐싱하면 매 프레임 같은 쿼리 실행
 - **[설정 캐시](https://github.com/Apptive-Game-Team/ArcaneCastersGameRust/blob/03ece89ac7f6021458ac94eeb1dcaf254d0e956f/crates/data/src/game/parameter_service.rs#L71-L81)** — 시작할 때 전체 설정을 읽고, 목록에 없는 키는 추가 쿼리 없이 `Some(None)` 반환
 - **[갱신 실패 처리](https://github.com/Apptive-Game-Team/ArcaneCastersGameRust/blob/03ece89ac7f6021458ac94eeb1dcaf254d0e956f/crates/data/src/game/parameter_service.rs#L38-L61)** — 최초 로딩 실패 시 개별 조회 결과와 누락 여부를 캐싱. 갱신 실패 시 기존 목록 유지
 
@@ -169,7 +166,9 @@ if let Some(loaded) = self.loaded_map() {
 
 ### 5. 목적지별 경로 계산 공유
 
-- **[Flow Field](https://github.com/Apptive-Game-Team/ArcaneCastersGameRust/blob/03ece89ac7f6021458ac94eeb1dcaf254d0e956f/crates/sim/src/game/domain/object/component/mob/pathfinder/flow_field.rs#L92-L128)** — 유닛마다 경로를 다시 탐색하는 비용을 줄이기 위해 목적지부터 다익스트라로 각 칸의 이동 비용 계산
+![두 유닛이 목적지 G까지의 이동 비용과 방향을 공유하는 예시](docs/architecture/arcane-field.svg)
+
+- **[Flow Field](https://github.com/Apptive-Game-Team/ArcaneCastersGameRust/blob/03ece89ac7f6021458ac94eeb1dcaf254d0e956f/crates/sim/src/game/domain/object/component/mob/pathfinder/flow_field.rs#L92-L128)** — 목적지에서 다익스트라 알고리즘으로 각 칸의 이동 비용 계산
 - **[캐시 재사용](https://github.com/Apptive-Game-Team/ArcaneCastersGameRust/blob/03ece89ac7f6021458ac94eeb1dcaf254d0e956f/crates/sim/src/game/domain/object/component/mob/pathfinder/flow_field_navigation.rs#L276-L282)** — 같은 칸으로 이동하는 유닛이 계산 결과를 공유하고 [장애물 배치가 바뀌면](https://github.com/Apptive-Game-Team/ArcaneCastersGameRust/blob/03ece89ac7f6021458ac94eeb1dcaf254d0e956f/crates/sim/src/game/domain/object/component/mob/pathfinder/flow_field_navigation.rs#L172-L203) 캐시 초기화
 
 ```rust
@@ -192,7 +191,7 @@ fn field_for(&self, grid: &NavigationGrid, goal_cell: i32) -> Rc<FlowField> {
 | [설정 캐시](https://github.com/Apptive-Game-Team/ArcaneCastersGameRust/blob/03ece89ac7f6021458ac94eeb1dcaf254d0e956f/crates/data/src/game/parameter_service.rs#L207-L250) | 일괄 조회와 개별 조회 전환, 갱신 실패 시 기존 값 유지 |
 | [경로 탐색](https://github.com/Apptive-Game-Team/ArcaneCastersGameRust/blob/03ece89ac7f6021458ac94eeb1dcaf254d0e956f/crates/sim/tests/flow_field_navigation.rs#L388-L455) | 다리 경유, 지형 변경, 공중 유닛의 직선 이동 |
 | [게임 루프 감시](https://github.com/Apptive-Game-Team/ArcaneCastersGameRust/blob/03ece89ac7f6021458ac94eeb1dcaf254d0e956f/crates/server/tests/game_loop_watchdog.rs#L54-L99) | 멈춘 경기만 종료하고 정상 경기의 프레임 속도 보고 |
-| [신규 경기 배정 테스트](https://github.com/Apptive-Game-Team/ArcaneCastersLobby/blob/0c9cc297481d2a8d4fa9c23a5343f72b4fe2c7cd/src/test/kotlin/com/wordonline/matching/server/service/GameServerManagementServiceTest.kt#L90-L101) | 두 서버가 모두 상태 검사에 통과해도 `DRAINING` 서버를 제외하고 `ACTIVE` 서버에만 배정하는지 확인합니다. |
+| [신규 경기 배정](https://github.com/Apptive-Game-Team/ArcaneCastersLobby/blob/0c9cc297481d2a8d4fa9c23a5343f72b4fe2c7cd/src/test/kotlin/com/wordonline/matching/server/service/GameServerManagementServiceTest.kt#L90-L101) | 두 서버 모두 정상일 때 `DRAINING`을 제외하고 `ACTIVE`에만 배정 |
 
 <a id="게임-서버-부하-테스트"></a>
 
@@ -229,8 +228,7 @@ DO UPDATE SET count = user_cards.count + EXCLUDED.count;
 <details>
 <summary>Java 서버의 설정 캐싱과 부하 테스트</summary>
 
-- **미국 서버 측정** — 캐싱 적용 후 시전 응답은 단축됐으나 재시작 직후 첫 경기 준비 시간은 증가
-- **추가 변경** — 경기 준비 중 DB 조회를 기다리는 코드 제거
+- **미국 서버** — 캐싱 적용 후 첫 경기 준비가 늦어져 경기 준비 중 DB 응답을 기다리는 코드 제거
 
 | 측정 항목 | 변경 전 | 캐싱 적용 | 캐싱과 조회 블로킹 제거 |
 | --- | ---: | ---: | ---: |
@@ -238,7 +236,7 @@ DO UPDATE SET count = user_cards.count + EXCLUDED.count;
 | 재시작 직후 첫 경기 준비 | 7.1초 | 7.9초 | 3.3초 |
 | 프레임 사이 최대 간격 | 16.0초 | 97 ms | 98 ms |
 
-- **측정 범위** — 여러 변경을 함께 적용한 서버 비교. 시전 응답은 요청부터 응답까지 걸린 시간
+- **측정 범위** — 여러 변경을 함께 적용해 각 변경의 효과는 분리하지 않음
 
 ### Java 서버 부하 테스트
 
@@ -247,7 +245,7 @@ DO UPDATE SET count = user_cards.count + EXCLUDED.count;
 - **[프레임 처리 개선](.agents/skills/game-capacity-test/SKILL.md#L172-L193)** — 충돌 후보를 프레임마다 한 번만 찾고 관전자나 구독자가 있을 때만 전송 데이터 생성. 동일 환경에서 부하 기준을 통과한 동시 경기 수가 104개에서 약 230개로 증가
 - **정지 감지** — 게임 루프와 별도 스레드에서 프레임 간격과 갱신 시간 감시
 
-| 검사 항목 | [Java 서버 부하 테스트](.agents/skills/game-capacity-test/SKILL.md)의 기본 통과 조건 |
+| 검사 항목 | [기본 통과 조건](.agents/skills/game-capacity-test/SKILL.md) |
 | --- | --- |
 | 세션별 프레임 속도 | 하위 10% 경계값이 15 FPS 이상 |
 | 게임 루프 | 10초를 넘는 정지나 감시기에 의한 종료가 없음 |
@@ -284,7 +282,6 @@ git submodule update --init client game lobby database
 git submodule update --init --recursive
 ```
 
-- **로컬 서버 실행** — 루트의 [`./dev`](DEV_TOOL.md)로 테스트 환경 구성
 - **빌드** — 각 모듈 디렉터리에서 개별 실행
 
 ### 주요 명령
@@ -356,4 +353,3 @@ npm run dev
 ### 저장소 지침
 
 - **모듈 소유권, Graphify, 보안과 변경 절차** — [`AGENTS.md`](AGENTS.md)
-- **로컬 개발 명령** — [`DEV_TOOL.md`](DEV_TOOL.md)
