@@ -121,22 +121,9 @@
 | 하위 10% FPS | 17.93 | 19.99 |
 | 메모리 사용량 | 501 MB | 102 MB |
 
-### 2. 매칭 시점의 덱으로 경기 시작
-
-- **[덱 선택](https://github.com/Apptive-Game-Team/ArcaneCastersGameRust/blob/03ece89ac7f6021458ac94eeb1dcaf254d0e956f/crates/server/src/deck/service/deck_service.rs#L50-L61)** — 로비에서 보낸 덱이 있으면 해당 구성을 사용하고, 없을 때만 저장된 덱 조회
-- **[검증](https://github.com/Apptive-Game-Team/ArcaneCastersGameRust/blob/03ece89ac7f6021458ac94eeb1dcaf254d0e956f/crates/server/src/deck/service/deck_service.rs#L63-L97)** — 카드 15장과 마법 ID의 유효성 확인. 중복 ID는 한 번만 조회한 뒤 원래 순서와 개수로 복원
-
-```rust
-let Some(deck_snapshot) = deck_snapshot else {
-    return self.get_participant_cards(participant_id);
-};
-self.validate_deck_snapshot(deck_snapshot)?;
-Ok(deck_snapshot.to_vec())
-```
-
 <a id="경기-유지"></a>
 
-### 3. 배포 중 기존 경기 유지
+### 2. 배포 중 기존 경기 유지
 
 - **[드레이닝 요청](https://github.com/Apptive-Game-Team/ArcaneCastersGameRust/blob/03ece89ac7f6021458ac94eeb1dcaf254d0e956f/crates/server/src/server/controller/server_state_controller.rs#L56-L70)** — AWS 로드 밸런서의 연결 드레이닝을 경기 단위로 적용. 구버전을 `DRAINING`으로 전환하고 현재 경기 수 확인
 - **[ServerHealthRegistry](https://github.com/Apptive-Game-Team/ArcaneCastersLobby/blob/0c9cc297481d2a8d4fa9c23a5343f72b4fe2c7cd/src/main/kotlin/com/wordonline/matching/server/service/ServerHealthRegistry.kt#L99-L101)** — 상태 검사를 통과해도 `DRAINING` 서버는 신규 배정 후보에서 제외
@@ -149,7 +136,7 @@ fun availableServers(): List<Server> =
 - **[Rust 서버 종료 조건](https://github.com/Apptive-Game-Team/ArcaneCastersGameRust/blob/03ece89ac7f6021458ac94eeb1dcaf254d0e956f/crates/server/src/server/service/server_status_tracker.rs#L55-L68)** — 진행 중인 경기가 0개이고 서버가 `DRAINING`일 때만 종료
 - **[상태 전환 테스트](https://github.com/Apptive-Game-Team/ArcaneCastersGameRust/blob/03ece89ac7f6021458ac94eeb1dcaf254d0e956f/crates/server/tests/server_status_tracker.rs#L87-L109)** — 빈 `ACTIVE` 서버는 유지하고, 종료한 서버는 `INACTIVE`로 기록하는지 검증
 
-### 4. 게임 루프에서 반복되는 설정 조회 제거
+### 3. 게임 루프에서 반복되는 설정 조회 제거
 
 ![반경 설정이 없는 마법을 매 프레임 조회할 때의 DB 접근 비교](docs/architecture/arcane-cache.svg)
 
@@ -164,7 +151,7 @@ if let Some(loaded) = self.loaded_map() {
 }
 ```
 
-### 5. 목적지별 경로 계산 공유
+### 4. 목적지별 경로 계산 공유
 
 ![두 유닛이 목적지 G까지의 이동 비용과 방향을 공유하는 예시](docs/architecture/arcane-field.svg)
 
@@ -187,7 +174,7 @@ fn field_for(&self, grid: &NavigationGrid, goal_cell: i32) -> Rc<FlowField> {
 
 | 테스트 | 확인하는 동작 |
 | --- | --- |
-| [덱 검증](https://github.com/Apptive-Game-Team/ArcaneCastersGameRust/blob/03ece89ac7f6021458ac94eeb1dcaf254d0e956f/crates/server/tests/session_creation_reads.rs#L104-L149) | 로비에서 받은 덱 우선 적용, 잘못된 덱 거부 |
+| [덱 검증](https://github.com/Apptive-Game-Team/ArcaneCastersGameRust/blob/03ece89ac7f6021458ac94eeb1dcaf254d0e956f/crates/server/tests/session_creation_reads.rs#L104-L149) | [로비 덱 우선 적용](https://github.com/Apptive-Game-Team/ArcaneCastersGameRust/blob/03ece89ac7f6021458ac94eeb1dcaf254d0e956f/crates/server/src/deck/service/deck_service.rs#L50-L61), [카드 수와 마법 ID 검증](https://github.com/Apptive-Game-Team/ArcaneCastersGameRust/blob/03ece89ac7f6021458ac94eeb1dcaf254d0e956f/crates/server/src/deck/service/deck_service.rs#L63-L97) |
 | [설정 캐시](https://github.com/Apptive-Game-Team/ArcaneCastersGameRust/blob/03ece89ac7f6021458ac94eeb1dcaf254d0e956f/crates/data/src/game/parameter_service.rs#L207-L250) | 일괄 조회와 개별 조회 전환, 갱신 실패 시 기존 값 유지 |
 | [경로 탐색](https://github.com/Apptive-Game-Team/ArcaneCastersGameRust/blob/03ece89ac7f6021458ac94eeb1dcaf254d0e956f/crates/sim/tests/flow_field_navigation.rs#L388-L455) | 다리 경유, 지형 변경, 공중 유닛의 직선 이동 |
 | [게임 루프 감시](https://github.com/Apptive-Game-Team/ArcaneCastersGameRust/blob/03ece89ac7f6021458ac94eeb1dcaf254d0e956f/crates/server/tests/game_loop_watchdog.rs#L54-L99) | 멈춘 경기만 종료하고 정상 경기의 프레임 속도 보고 |
