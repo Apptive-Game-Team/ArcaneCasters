@@ -28,10 +28,12 @@
 
 ## 시스템 아키텍처
 
-- **로비 서버** — 덱 선택과 매칭 요청을 받아 경기 접속 정보 전달
-- **게임 서버** — 클라이언트와 직접 연결해 마법 시전 요청을 처리하고 전투 상태 전송
+![Unity 클라이언트와 계정·로비·게임·관리 서버, Redis, 계정 전용 DB와 공용 게임 DB의 연결 구조](docs/architecture/arcane-system.svg)
 
-![Unity 클라이언트가 로비에서 경기 접속 정보를 받아 게임 서버와 직접 전투 정보를 주고받습니다.](docs/architecture/arcane-system.svg)
+- **인증** — 계정 서버에서 로그인과 토큰 갱신 처리. 계정 정보는 전용 PostgreSQL에 저장
+- **매칭** — 로비 서버가 Redis에서 대기열과 매칭 티켓을 관리하고 [경기 생성](https://github.com/Apptive-Game-Team/ArcaneCastersLobby/blob/0c9cc297481d2a8d4fa9c23a5343f72b4fe2c7cd/src/main/kotlin/com/wordonline/matching/session/service/LegacyGameMatchService.kt#L175-L193) 후 접속 주소 전달
+- **전투** — Unity가 Rust 게임 서버와 WebSocket으로 직접 통신. [경기 종료 시 로비에 알림](https://github.com/Apptive-Game-Team/ArcaneCastersGameRust/blob/03ece89ac7f6021458ac94eeb1dcaf254d0e956f/crates/server/src/lobby/client/lobby_session_client.rs#L53-L80)
+- **운영** — 로비·게임·관리 서버가 게임 DB를 공유하고, 관리 서버에서 설정 변경 후 게임 서버에 캐시 무효화 요청
 
 <a id="배포-아키텍처"></a>
 
