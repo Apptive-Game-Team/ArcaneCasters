@@ -95,13 +95,7 @@ provisioning a fresh one.
 
 ## Servers
 
-`game` and `lobby` are the default set. The script starts them with Spring
-command-line arguments, which outrank the module's `.env`, so the checked-out
-`.env` is left untouched and still points wherever it did before.
-
-Only the database settings are overridden. Ports, JWT keys and service URLs
-still come from the module's own `.env`, which is gitignored and therefore
-absent from a fresh submodule clone — copy one in before starting a server.
+`game` and `lobby` are the default set. The script builds ac-game with Cargo and sets the clone database, domain and ports in the process environment. The lobby uses Spring arguments. Both override the module .env without changing it. Supply the remaining service configuration in each module’s local .env.
 
 `up --with` returns as soon as the servers are launched; they keep running
 detached. Watch startup in `.claude/testenv/logs/<module>.log` rather than
@@ -132,7 +126,7 @@ succeeds, and the row comes back.
 
 ### The registered address must be `127.0.0.1`
 
-Not `localhost`, not `::1`. The script passes `--server.domain=127.0.0.1` when it
+Not `localhost`, not `::1`. The script passes `DOMAIN=127.0.0.1` when it
 starts the game server, so `game/.env` can hold whatever it holds; override it with
 `LOCAL_GAME_DOMAIN` only if you know why.
 
@@ -175,14 +169,13 @@ its own request once `Options.Proxy` is set. Both give false negatives.
 
 ### Ports
 
-Every module's `application.yml` defaults `management.server.port` to `8081`,
+Each server defaults its management port to `8081`,
 so the second server to start dies with `Port 8081 was already in use`. The
 skill gives each module its own from `LOCAL_MANAGEMENT_PORT_BASE`. `ports`
 prints the assignment and what is holding each one.
 
 **The game and lobby application ports are pinned, not read from `.env`.** The
-skill passes `--server.port` from `LOCAL_LOBBY_PORT` (6209) and
-`LOCAL_GAME_PORT` (7777), and `module_app_port` reports those same numbers.
+skill sets the lobby’s `--server.port` from `LOCAL_LOBBY_PORT` (6209) and the game’s `PORT` and `EXTERNAL_PORT` from `LOCAL_GAME_PORT` (7777), and `module_app_port` reports those same numbers.
 `PORT=` in `game/.env` or `lobby/.env` is ignored for these two.
 
 The Unity client hardcodes its local entries at these numbers —
@@ -245,7 +238,7 @@ this; the table is here for verification.
 
 | Module | Driver | Keys |
 |---|---|---|
-| `game` | JDBC | `DATABASE_URL`, `DATABASE_USER`, `DATABASE_PW` |
+| `game` | SQLx (JDBC URL) | `DATABASE_URL`, `DATABASE_USER`, `DATABASE_PW` |
 | `lobby` | R2DBC | `DATABASE_URL`, `DATABASE_USERNAME`, `DATABASE_PASSWORD`, `REDIS_HOST`, `REDIS_PORT` |
 | `admin` | JDBC | `DATABASE_URL`, `DATABASE_USER`, `DATABASE_PW`, `DEV_DATABASE_*` |
 | `account` | R2DBC | `GAME_DATABASE_*`, `ACCOUNT_DATABASE_*` (two databases) |

@@ -5,12 +5,11 @@
 # touches a working tree, index, or local branch.
 set -uo pipefail
 
-COMPONENTS='game|build.gradle|gradle
+COMPONENTS='game|Cargo.toml|cargo
 lobby|build.gradle|gradle
 account|build.gradle|gradle
 admin|build.gradle|gradle
-client|ProjectSettings/ProjectSettings.asset|unity
-game-rust|Cargo.toml|cargo'
+client|ProjectSettings/ProjectSettings.asset|unity'
 
 read_version() { # <path> <ref> <file> <kind>
   case "$4" in

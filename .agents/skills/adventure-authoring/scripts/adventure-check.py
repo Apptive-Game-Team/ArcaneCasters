@@ -86,14 +86,18 @@ def snake(prefab_type):
 def prefab_types(root):
     """PrefabType names from the game server source on origin/dev."""
     game = root / "game"
-    path = "src/main/java/com/wordonline/server/game/domain/object/prefab/PrefabType.java"
+    path = "crates/sim/src/game/domain/object/prefab/prefab_type.rs"
     try:
         src = subprocess.run(["git", "-C", str(game), "show", f"origin/dev:{path}"],
                              check=True, capture_output=True, text=True).stdout
     except subprocess.CalledProcessError:
         print("warning: could not read PrefabType from game origin/dev; prefab names unchecked")
         return None
-    return set(re.findall(r"^\s*([A-Z][A-Za-z0-9]*)\(\"", src, re.M))
+    enum = re.search(r"pub\s+enum\s+PrefabType\s*\{([^}]*)\}", src)
+    if not enum:
+        raise ValueError("Could not read the Rust PrefabType enum")
+    variants = enum.group(1)
+    return set(re.findall(r"^\s*([A-Z][A-Za-z0-9_]*)\s*,", variants, re.M))
 
 
 def main():

@@ -19,7 +19,7 @@ WordOnline은 Unity 클라이언트와 독립적으로 배포되는 여러 백�
 | 경로 | 역할 | 주요 기술 |
 | --- | --- | --- |
 | [`client/`](client/) | 게임 클라이언트, UI, 씬 흐름, WebGL 빌드 | Unity 2022.3.34f1, C# |
-| [`game/`](game/) | 실시간 게임 세션, 게임 규칙, WebSocket 통신 | Java 21, Spring Boot, PostgreSQL |
+| [`game/`](game/) | 실시간 게임 세션, 게임 규칙, WebSocket 통신 | Rust, Tokio, PostgreSQL |
 | [`lobby/`](lobby/) | 매칭, 로비 상태, 덱, 퀘스트, 진행도 API | Java/Kotlin, Spring WebFlux, PostgreSQL, Redis |
 | [`account/`](account/) | 인증, 인가, Key-Value 서비스 | Java 21, Spring WebFlux, PostgreSQL |
 | [`admin/`](admin/) | 내부 관리 화면과 콘텐츠 관리 | Java 21, Spring Boot, Thymeleaf, PostgreSQL |
@@ -47,10 +47,17 @@ git submodule update --init --recursive
 
 ## 주요 명령
 
-백엔드 서비스는 각 모듈에 포함된 Gradle Wrapper를 사용합니다.
+게임 서버는 Rust와 Cargo를 사용합니다. 기존 Java 서버는 [보관 저장소](https://github.com/Apptive-Game-Team/ArcaneCastersGame)에서 확인할 수 있습니다.
 
 ```bash
-cd game        # 또는 lobby, account, admin
+cd game
+cargo test --workspace --locked
+```
+
+Spring 서비스는 각 모듈의 Gradle Wrapper를 사용합니다.
+
+```bash
+cd lobby       # 또는 account, admin
 ./gradlew test
 ./gradlew bootRun
 ```
@@ -84,7 +91,7 @@ npm run dev
 
 ## 환경 설정
 
-백엔드 서비스는 각 모듈의 `src/main/resources/application.yml`과 선택적인 로컬 `.env` 파일에서 실행 설정을 읽습니다. 서비스 포트, 데이터베이스 접속 정보, 서비스 URL, Redis 설정, 인증 키 등이 필요할 수 있습니다.
+게임 서버는 환경 변수와 `game/.env`를 사용합니다. Spring 서비스는 각 모듈의 `src/main/resources/application.yml`과 선택적인 로컬 `.env` 파일에서 실행 설정을 읽습니다. 서비스 포트, 데이터베이스 접속 정보, 서비스 URL, Redis 설정, 인증 키 등이 필요할 수 있습니다.
 
 `.env` 파일과 인증 정보는 커밋하지 않습니다. 구체적인 설정은 각 모듈의 문서와 `application.yml`을 기준으로 확인합니다.
 
