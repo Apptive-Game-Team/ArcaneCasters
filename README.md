@@ -39,20 +39,44 @@
 
 ## 배포 아키텍처
 
-- **빌드 단위** — 로비와 Rust 게임 서버를 독립된 Docker 이미지로 관리
-- **배포 단위** — GitHub Actions에서 게시한 이미지 중 서비스별로 버전을 선택해 실행
+![공식 웹사이트와 Unity 빌드의 배포 채널, GHCR을 통한 WebGL 및 서버별 이미지 게시, Redis 실행과 두 PostgreSQL DB의 마이그레이션](docs/architecture/arcane-deploy.svg)
 
-![GitHub Actions가 로비와 Rust 게임 서버 이미지를 각각 테스트하고 Docker 이미지를 GHCR에 게시합니다. 실행 환경에서 서비스별 버전을 선택합니다.](docs/architecture/arcane-deploy.svg)
+- **공식 웹사이트** — React·Vite 빌드 결과물(`dist`)을 배포하는 [Vercel 설정](https://github.com/Apptive-Game-Team/theevilent/blob/7964b52121852624a5cc959369c34983275966cb/vercel.json)
+- **Unity 클라이언트** — WebGL·데스크톱 빌드를 [itch.io](https://github.com/Apptive-Game-Team/ArcaneCastersClient/blob/7e46127850c08e7319a2f11fea5f95c5668834a4/.github/workflows/deploy-itch.yml)와 [GitHub Releases](https://github.com/Apptive-Game-Team/ArcaneCastersClient/blob/7e46127850c08e7319a2f11fea5f95c5668834a4/.github/workflows/release.yml)에 게시. Android는 배포 조건 충족 시 [Google Play 내부 테스트](https://github.com/Apptive-Game-Team/ArcaneCastersClient/blob/7e46127850c08e7319a2f11fea5f95c5668834a4/.github/workflows/release-android.yml)에 등록
+- **컨테이너** — GitHub Actions에서 서비스별 이미지를 GHCR에 게시한 뒤 실행 환경에서 버전을 선택
 
-| 모듈 | 이미지 구성 | 빌드 및 검증 |
+### 게임 서버의 경기 단위 블루·그린 배포
+
+게임 서버는 경기 상태를 메모리에 저장합니다. 진행 중인 경기를 유지하기 위해 **신규 경기 배정과 구버전 종료 시점**을 분리합니다.
+
+![신버전이 상태 검사를 통과하면 로비에서 신규 경기를 배정하고, 구버전은 DRAINING 상태로 기존 경기를 마친 뒤 종료하는 과정](docs/architecture/arcane-draining.svg)
+
+- **[신버전 기동](https://github.com/Apptive-Game-Team/ArcaneCastersInfra/blob/14afa5e6f2a08f82978b09c34ddf9653d4b37500/swap.sh#L365-L384)** — 빈 슬롯에 새 컨테이너를 실행하고 상태 검사에 실패하면 기존 서버 유지
+- **[배정 전환](#경기-유지)** — 로비에서 신규 경기만 신버전에 배정. 기존 클라이언트는 구버전과의 연결 유지
+- **[구버전 종료](https://github.com/Apptive-Game-Team/ArcaneCastersInfra/blob/14afa5e6f2a08f82978b09c34ddf9653d4b37500/swap.sh#L247-L275)** — 마지막 경기가 끝나면 종료. 일반 배포에서는 대기 시간 초과 시 남은 경기도 중단될 수 있음
+- **적용 범위** — 두 슬롯을 사용하는 환경의 전환 예시. [Rust 전용 개발 환경](https://github.com/Apptive-Game-Team/ArcaneCastersInfra/blob/14afa5e6f2a08f82978b09c34ddf9653d4b37500/slots/dev-game-rust.yml)은 단일 컨테이너로 실행
+
+<details>
+<summary>서비스별 Docker 이미지와 DB 배포 설정</summary>
+
+| 모듈 | 이미지 구성 | 게시 워크플로 |
 | --- | --- | --- |
-| 로비 서버 | [Gradle JDK 21 → Temurin JRE 21](https://github.com/Apptive-Game-Team/ArcaneCastersLobby/blob/0c9cc297481d2a8d4fa9c23a5343f72b4fe2c7cd/Dockerfile) | [Gradle 테스트와 이미지 빌드](https://github.com/Apptive-Game-Team/ArcaneCastersLobby/blob/0c9cc297481d2a8d4fa9c23a5343f72b4fe2c7cd/.github/workflows/docker-ci.yml) |
-| 게임 서버 | [cargo-chef → Distroless (nonroot)](https://github.com/Apptive-Game-Team/ArcaneCastersGameRust/blob/03ece89ac7f6021458ac94eeb1dcaf254d0e956f/Dockerfile) | [Cargo 테스트와 이미지 빌드](https://github.com/Apptive-Game-Team/ArcaneCastersGameRust/blob/03ece89ac7f6021458ac94eeb1dcaf254d0e956f/.github/workflows/docker-ci.yml) |
+| WebGL | [NGINX · Unity WebGL 정적 파일](https://github.com/Apptive-Game-Team/ArcaneCastersClient/blob/7e46127850c08e7319a2f11fea5f95c5668834a4/deploy/web/Dockerfile) | [`arcanecasters-play`](https://github.com/Apptive-Game-Team/ArcaneCastersClient/blob/7e46127850c08e7319a2f11fea5f95c5668834a4/.github/workflows/deploy-test.yml) |
+| 로비 서버 | [Gradle · JDK 21 → JRE 21](https://github.com/Apptive-Game-Team/ArcaneCastersLobby/blob/0c9cc297481d2a8d4fa9c23a5343f72b4fe2c7cd/Dockerfile) | [`ac-lobby`](https://github.com/Apptive-Game-Team/ArcaneCastersLobby/blob/0c9cc297481d2a8d4fa9c23a5343f72b4fe2c7cd/.github/workflows/docker-ci.yml) |
+| 게임 서버 | [cargo-chef → Distroless (nonroot)](https://github.com/Apptive-Game-Team/ArcaneCastersGameRust/blob/03ece89ac7f6021458ac94eeb1dcaf254d0e956f/Dockerfile) | [`ac-game-rust`](https://github.com/Apptive-Game-Team/ArcaneCastersGameRust/blob/03ece89ac7f6021458ac94eeb1dcaf254d0e956f/.github/workflows/docker-ci.yml) |
+| 관리 서버 | [Gradle · JDK 21 → JRE 21](https://github.com/Apptive-Game-Team/ArcaneCastersAdmin/blob/341b5cf35db10ec27acf6d4a1ff68da87d32221d/Dockerfile) | [`ac-admin`](https://github.com/Apptive-Game-Team/ArcaneCastersAdmin/blob/341b5cf35db10ec27acf6d4a1ff68da87d32221d/.github/workflows/docker-ci.yml) |
+| 계정 서버 | [JDK 21 → JRE 21](https://github.com/Apptive-Game-Team/AccountServer/blob/c8b57867c3e9e613f557e80dc8becff8db6c051a/Dockerfile) | [`account-server`](https://github.com/Apptive-Game-Team/AccountServer/blob/c8b57867c3e9e613f557e80dc8becff8db6c051a/.github/workflows/docker-ci.yml) |
 
-- **게임 서버 PR 검증** — `dev`, `deploy` 대상 PR에서 `cargo test --workspace --locked` 실행 후 AMD64 이미지 빌드
-- **이미지 게시** — `dev`, `deploy` 브랜치 또는 `v*` 태그 푸시 시 `ac-game-rust`의 AMD64·ARM64 이미지 게시
-- **버전 선택** — `dev` 브랜치는 `dev`, `deploy` 브랜치는 `latest`, 릴리스 태그는 버전 번호 사용
-- **버전 전환** — [기존 경기를 유지하는 배포 절차](#경기-유지)에 따라 신규 경기만 새 컨테이너로 배정
+- **게임 DB** — [`dev`](https://github.com/Apptive-Game-Team/ArcaneCastersDatabase/blob/ec94f7d1884fe2aaf4c6047aa08693dc1e2495e2/.github/workflows/dev_migration.yml)와 [`deploy`](https://github.com/Apptive-Game-Team/ArcaneCastersDatabase/blob/ec94f7d1884fe2aaf4c6047aa08693dc1e2495e2/.github/workflows/migration.yml) 브랜치에 푸시할 때 GitHub Actions가 환경별 Flyway 마이그레이션 실행
+- **계정 DB** — 계정 서버 기동 시 [`AccountFlywayConfig`](https://github.com/Apptive-Game-Team/AccountServer/blob/c8b57867c3e9e613f557e80dc8becff8db6c051a/src/main/java/com/wordonline/account/config/database/AccountFlywayConfig.java)에서 전용 스키마 갱신
+- **Redis** — 로비 서버의 매칭 대기열과 티켓 저장용 [Docker Compose 구성](https://github.com/Apptive-Game-Team/ArcaneCastersLobby/blob/0c9cc297481d2a8d4fa9c23a5343f72b4fe2c7cd/docker-compose-redis.yml)
+
+**Rust 게임 서버 빌드**
+
+- **PR 검증** — `cargo test --workspace --locked` 실행 후 AMD64 이미지 빌드
+- **태그** — `dev` 브랜치는 `dev`, `deploy` 브랜치는 `latest`, 릴리스 태그는 버전 번호로 AMD64·ARM64 이미지 게시
+
+</details>
 
 <a id="저장소-구조"></a>
 
@@ -119,17 +143,16 @@ Ok(deck_snapshot.to_vec())
 
 ### 3. 배포 중 기존 경기 유지
 
-- **중단 위험** — 경기 상태를 메모리에 저장하므로 컨테이너를 종료하면 진행 중인 경기도 중단
-- **전환 방식** — AWS 로드 밸런서의 연결 드레이닝을 경기 단위로 적용해 신규 배정과 구버전 종료 시점 분리
-
-![신버전이 상태 검사를 통과하면 신규 경기를 맡습니다. 구버전은 DRAINING으로 전환하고 마지막 경기가 끝나면 종료합니다.](docs/architecture/arcane-draining.svg)
-
+- **[드레이닝 요청](https://github.com/Apptive-Game-Team/ArcaneCastersGameRust/blob/03ece89ac7f6021458ac94eeb1dcaf254d0e956f/crates/server/src/server/controller/server_state_controller.rs#L56-L70)** — AWS 로드 밸런서의 연결 드레이닝을 경기 단위로 적용. 구버전을 `DRAINING`으로 전환하고 현재 경기 수 확인
 - **[ServerHealthRegistry](https://github.com/Apptive-Game-Team/ArcaneCastersLobby/blob/0c9cc297481d2a8d4fa9c23a5343f72b4fe2c7cd/src/main/kotlin/com/wordonline/matching/server/service/ServerHealthRegistry.kt#L99-L101)** — 상태 검사를 통과해도 `DRAINING` 서버는 신규 배정 후보에서 제외
 
 ```kotlin
 fun availableServers(): List<Server> =
     snapshot.filter { !it.isDraining && isHealthy(it.id) }
 ```
+
+- **[Rust 서버 종료 조건](https://github.com/Apptive-Game-Team/ArcaneCastersGameRust/blob/03ece89ac7f6021458ac94eeb1dcaf254d0e956f/crates/server/src/server/service/server_status_tracker.rs#L55-L68)** — 진행 중인 경기가 0개이고 서버가 `DRAINING`일 때만 종료
+- **[상태 전환 테스트](https://github.com/Apptive-Game-Team/ArcaneCastersGameRust/blob/03ece89ac7f6021458ac94eeb1dcaf254d0e956f/crates/server/tests/server_status_tracker.rs#L87-L109)** — 빈 `ACTIVE` 서버는 유지하고, 종료한 서버는 `INACTIVE`로 기록하는지 검증
 
 ### 4. 게임 루프에서 반복되는 설정 조회 제거
 
