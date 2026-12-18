@@ -110,23 +110,12 @@
 
 ## 핵심 설계
 
-### 1. Java 게임 서버의 Rust 전환
-
-- **게임 서버** — [Rust 구현](https://github.com/Apptive-Game-Team/ArcaneCastersGameRust) · [이전 Java 구현](https://github.com/Apptive-Game-Team/ArcaneCastersGame)
-- **호환성** — HTTP·STOMP 메시지 형식과 DB 구조를 유지하고 Java 테스트를 Rust로 이식
-- **로컬 부하 테스트** — 311세션에서 Java와 Rust를 번갈아 실행
-
-| 측정 항목 | Java | Rust |
-| --- | ---: | ---: |
-| 하위 10% FPS | 17.93 | 19.99 |
-| 메모리 사용량 | 501 MB | 102 MB |
-
 <a id="경기-유지"></a>
 
-### 2. 배포 중 기존 경기 유지
+### 1. 신규 경기 배정 중단과 서버 종료 분리
 
-- **[드레이닝 요청](https://github.com/Apptive-Game-Team/ArcaneCastersGameRust/blob/03ece89ac7f6021458ac94eeb1dcaf254d0e956f/crates/server/src/server/controller/server_state_controller.rs#L56-L70)** — AWS 로드 밸런서의 연결 드레이닝을 경기 단위로 적용. 구버전을 `DRAINING`으로 전환하고 현재 경기 수 확인
-- **[ServerHealthRegistry](https://github.com/Apptive-Game-Team/ArcaneCastersLobby/blob/0c9cc297481d2a8d4fa9c23a5343f72b4fe2c7cd/src/main/kotlin/com/wordonline/matching/server/service/ServerHealthRegistry.kt#L99-L101)** — 상태 검사를 통과해도 `DRAINING` 서버는 신규 배정 후보에서 제외
+- **[드레이닝 요청](https://github.com/Apptive-Game-Team/ArcaneCastersGameRust/blob/03ece89ac7f6021458ac94eeb1dcaf254d0e956f/crates/server/src/server/controller/server_state_controller.rs#L56-L70)** — AWS의 연결 드레이닝을 경기 단위로 적용해 구버전을 `DRAINING`으로 전환
+- **[ServerHealthRegistry](https://github.com/Apptive-Game-Team/ArcaneCastersLobby/blob/0c9cc297481d2a8d4fa9c23a5343f72b4fe2c7cd/src/main/kotlin/com/wordonline/matching/server/service/ServerHealthRegistry.kt#L99-L101)** — 기존 경기를 처리하는 서버도 상태 검사에 통과하므로 신규 배정 시 드레이닝 여부를 별도로 확인
 
 ```kotlin
 fun availableServers(): List<Server> =
@@ -136,7 +125,7 @@ fun availableServers(): List<Server> =
 - **[Rust 서버 종료 조건](https://github.com/Apptive-Game-Team/ArcaneCastersGameRust/blob/03ece89ac7f6021458ac94eeb1dcaf254d0e956f/crates/server/src/server/service/server_status_tracker.rs#L55-L68)** — 진행 중인 경기가 0개이고 서버가 `DRAINING`일 때만 종료
 - **[상태 전환 테스트](https://github.com/Apptive-Game-Team/ArcaneCastersGameRust/blob/03ece89ac7f6021458ac94eeb1dcaf254d0e956f/crates/server/tests/server_status_tracker.rs#L87-L109)** — 빈 `ACTIVE` 서버는 유지하고, 종료한 서버는 `INACTIVE`로 기록하는지 검증
 
-### 3. 게임 루프에서 반복되는 설정 조회 제거
+### 2. 값이 없는 마법 설정의 반복 조회 방지
 
 ![반경 설정이 없는 마법을 매 프레임 조회할 때의 DB 접근 비교](docs/architecture/arcane-cache.svg)
 
@@ -151,11 +140,11 @@ if let Some(loaded) = self.loaded_map() {
 }
 ```
 
-### 4. 목적지별 경로 계산 공유
+### 3. 같은 목적지로 이동하는 유닛의 경로 계산 공유
 
 ![두 유닛이 목적지 G까지의 이동 비용과 방향을 공유하는 예시](docs/architecture/arcane-field.svg)
 
-- **[Flow Field](https://github.com/Apptive-Game-Team/ArcaneCastersGameRust/blob/03ece89ac7f6021458ac94eeb1dcaf254d0e956f/crates/sim/src/game/domain/object/component/mob/pathfinder/flow_field.rs#L92-L128)** — 목적지에서 다익스트라 알고리즘으로 각 칸의 이동 비용 계산
+- **[Flow Field](https://github.com/Apptive-Game-Team/ArcaneCastersGameRust/blob/03ece89ac7f6021458ac94eeb1dcaf254d0e956f/crates/sim/src/game/domain/object/component/mob/pathfinder/flow_field.rs#L92-L128)** — 유닛마다 경로를 탐색하는 비용을 줄이기 위해 목적지에서 다익스트라 알고리즘으로 각 칸의 이동 비용을 한 번에 계산
 - **[캐시 재사용](https://github.com/Apptive-Game-Team/ArcaneCastersGameRust/blob/03ece89ac7f6021458ac94eeb1dcaf254d0e956f/crates/sim/src/game/domain/object/component/mob/pathfinder/flow_field_navigation.rs#L276-L282)** — 같은 칸으로 이동하는 유닛이 계산 결과를 공유하고 [장애물 배치가 바뀌면](https://github.com/Apptive-Game-Team/ArcaneCastersGameRust/blob/03ece89ac7f6021458ac94eeb1dcaf254d0e956f/crates/sim/src/game/domain/object/component/mob/pathfinder/flow_field_navigation.rs#L172-L203) 캐시 초기화
 
 ```rust
@@ -181,6 +170,17 @@ fn field_for(&self, grid: &NavigationGrid, goal_cell: i32) -> Rc<FlowField> {
 | [신규 경기 배정](https://github.com/Apptive-Game-Team/ArcaneCastersLobby/blob/0c9cc297481d2a8d4fa9c23a5343f72b4fe2c7cd/src/test/kotlin/com/wordonline/matching/server/service/GameServerManagementServiceTest.kt#L90-L101) | 두 서버 모두 정상일 때 `DRAINING`을 제외하고 `ACTIVE`에만 배정 |
 
 <a id="게임-서버-부하-테스트"></a>
+
+### Java·Rust 게임 서버 부하 비교
+
+- **게임 서버** — [Rust 구현](https://github.com/Apptive-Game-Team/ArcaneCastersGameRust) · [이전 Java 구현](https://github.com/Apptive-Game-Team/ArcaneCastersGame)
+- **호환성** — HTTP·STOMP 메시지 형식과 DB 구조를 유지하고 Java 테스트를 Rust로 이식
+- **로컬 부하 테스트** — 311세션에서 Java와 Rust를 번갈아 실행
+
+| 측정 항목 | Java | Rust |
+| --- | ---: | ---: |
+| 하위 10% FPS | 17.93 | 19.99 |
+| 메모리 사용량 | 501 MB | 102 MB |
 
 ### 이전 구현의 성능 측정 기록
 
