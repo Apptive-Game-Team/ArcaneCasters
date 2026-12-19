@@ -49,8 +49,11 @@ Build from a scratch copy or a worktree, never from a working checkout, so the m
 cannot pick up unrelated local edits and the harness cannot dirty them:
 
 ```bash
-mkdir -p /tmp/capacity/game && git -C game archive origin/main | tar -x -C /tmp/capacity/game
+git clone --no-checkout https://github.com/Apptive-Game-Team/ArcaneCastersGame.git /tmp/capacity/java-reference
+mkdir -p /tmp/capacity/game && git -C /tmp/capacity/java-reference archive 293c0bbf20c721932191a93e8762824944cf630a | tar -x -C /tmp/capacity/game
 ```
+
+This procedure targets the archived Java server. Do not apply the Java instrumentation to the Rust submodule.
 
 The frame rate is not exposed as a metric by the server. Copy `resources/LoopFpsMetrics.java`
 into `src/main/java/com/wordonline/server/session/service/` of that copy; it publishes
