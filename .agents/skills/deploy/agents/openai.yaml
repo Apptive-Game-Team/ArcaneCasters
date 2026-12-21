@@ -1,4 +1,4 @@
 interface:
   display_name: "Deploy"
-  short_description: "Bump, merge, tag, release, then suggest X and itch.io posts"
-  default_prompt: "Use $deploy to bump, merge, tag, and release eligible dev branches into deploy."
+  short_description: "Check balance edits, prepare migrations, and release"
+  default_prompt: "Use $deploy to check dev balance edits, prepare database migrations, then bump, merge, tag, and release eligible dev branches into deploy."

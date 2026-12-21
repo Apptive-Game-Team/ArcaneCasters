@@ -1,0 +1,9 @@
+{
+  "name": "deploy-balance",
+  "private": true,
+  "scripts": { "test": "node --test capture.test.cjs" },
+  "dependencies": {
+    "@electric-sql/pglite": "0.6.3",
+    "pg": "8.23.1"
+  }
+}
