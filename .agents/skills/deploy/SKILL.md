@@ -1,6 +1,6 @@
 ---
 name: deploy
-description: Create or reuse GitHub pull requests from dev to deploy across the ArcaneCasters monorepo root and its Git submodules, bump each versioned component once per promotion, then merge, tag, and release, and finish by suggesting an X post and an itch.io devlog and opening a draft website news entry for the player-facing changes. Use when the user invokes $deploy or asks to promote, merge, or deploy all eligible repository dev branches into deploy.
+description: Check manual balance changes and prepare missing database migrations. Create or reuse GitHub pull requests from dev to deploy across the ArcaneCasters monorepo root and its Git submodules, bump each versioned component once per promotion, then merge, tag, and release, and finish by suggesting an X post and an itch.io devlog and opening a draft website news entry for the player-facing changes. Use when the user invokes $deploy or asks to promote, merge, or deploy all eligible repository dev branches into deploy.
 ---
 
 # Deploy Dev Branches
@@ -21,11 +21,10 @@ pull requests. Preserve every local checkout and working tree.
   at the time of writing this covers the monorepo root `ArcaneCasters`,
   `ArcaneCastersInfra`, `ArcaneCastersClient`, and `theevilent` (the website
   repository).
-- Never switch branches, pull, reset, stash, or edit files in any local checkout.
+- Preserve every shared checkout. Use a separate worktree for step 3a SQL.
   Local checkouts sit on unrelated feature branches with uncommitted work.
-- The only write to `dev` is the version bump commit, made remotely through the
-  GitHub Contents API by `scripts/bump-version.sh`. Never `git push` from a local
-  checkout.
+- The only direct write to `dev` is the version bump commit, made remotely through the
+  GitHub Contents API by `scripts/bump-version.sh`. Push only the step 3a feature branch from its isolated worktree.
 - Never bypass conflicts, required checks, reviews, or branch protection.
 - Never delete `dev` or `deploy`.
 - `dev` is both ahead of and behind `deploy` in every repository that has a
@@ -110,6 +109,55 @@ kinds use.
      ```bash
      git -C <path> rev-parse origin/deploy
      ```
+
+3a. Check manual balance edits on every deployment, **before** skipping an
+    up-to-date database or computing the final plan. For a scoped deployment
+    report the result but keep unrelated database changes out of that release.
+    Read database/AGENTS.md, its workflow and the existing-parameter section
+    of register-game-object. Use Node 22.12+ and the ignored root .db.env
+    configured for dev (see test-env/references/initialize-db-env.md).
+
+    ```bash
+    git -C database fetch --prune origin '+refs/heads/*:refs/remotes/origin/*'
+    npm ci --prefix .agents/skills/deploy/scripts/balance --ignore-scripts --no-audit --no-fund
+    node .agents/skills/deploy/scripts/balance/capture.cjs
+    ```
+
+    The tool replays database origin/dev in an in-memory PostgreSQL instance
+    and compares parameter_values by game object and parameter name to a
+    read-only dev transaction. Environment-specific IDs are excluded. Do not
+    use the last dev snapshot alone. It may already include manual edits.
+
+    - Include the resulting old and new values in step 5. If there are none,
+      create no SQL. Never treat a failed comparison as zero changes. Resolve
+      history mismatches, duplicate or missing rows, and connection errors
+      before promoting database. Report unresolved cases and continue with
+      independent components.
+    - After approval, if changes exist, create or reuse a database issue and
+      isolated feature worktree at origin/dev per the database workflow.
+      Check the open PR chain first. Reuse a pending capture PR instead of
+      generating a duplicate. If its base contains unapplied migrations, wait
+      for them to reach dev and repeat the comparison. Preserve shared checkouts.
+    - Run the command below from the monorepo root. The tool chooses the next
+      number across fetched origin branches, verifies the proposed migration
+      twice in memory and writes one new SQL file under migration/. Compare
+      the values again with the approved plan before committing. If they
+      changed, present the revised plan first.
+
+      ```bash
+      node .agents/skills/deploy/scripts/balance/capture.cjs --write-to "$DATABASE_WORKTREE"
+      (cd "$DATABASE_WORKTREE" && bash scripts/ci/validate-migrations.sh origin/dev)
+      ```
+
+    - Publish only the new SQL through a database feature PR with the required
+      label, assignee and issue link. Wait for review and normal merge to dev.
+      Never push directly to dev or apply generated SQL to a shared DB.
+      Refresh database refs, wait for the dev migration, repeat the comparison
+      until clean, and recompute step 3 for database. Include the SQL in the
+      database promotion and verify its migration before dependent releases.
+      If blocked, link the pending PR and hold dependent changes. Record the
+      dev pointer update separately under the root submodule rules.
+
 
 4. Build the release plan for the versioned components:
 
