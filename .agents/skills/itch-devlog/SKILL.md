@@ -1,13 +1,31 @@
 ---
 name: itch-devlog
-description: Draft an English itch.io devlog for ArcaneCasters as copyable HTML, with tags and images to attach, and short Korean Google Play release notes. Use after a deploy promotion or when asked for release notes for either store.
+description: Prepare separate English and Korean Arcane Casters devlogs with tags, images and Korean Google Play notes. Publish both devlogs during deployment. Use after a deploy promotion or when asked for release notes for either store.
 ---
 
-# itch.io Devlog Draft
+# Arcane Casters Devlog and Play Notes
 
-Draft one devlog for `https://theevilent.itch.io/arcane-casters`. The devlog is
-in English. Suggest only: never publish, never log in to itch.io, and never
-write the draft into a repository.
+During deployment, publish two separate posts for the same client release
+at https://theevilent.itch.io/arcane-casters under The Evil Ent.
+Use the matching Korean notes for Google Play in deploy step 12.
+Keep these drafts out of Git. Standalone draft requests publish nothing.
+
+## Publishing and verification
+
+- Check the project dashboard for each version and language independently.
+  If one post already exists, publish only the missing language. Check the
+  public URL and dashboard after a timeout before retrying.
+- Write separate titles and bodies. Match the release facts, balance values,
+  tags and images. Use localized in-game names and natural Korean 해요체.
+- Set the post's Languages field to **English** only for the English post
+  and **Korean** only for the Korean post. Select the matching option and
+  confirm it appears as a saved selection. Keep project languages unchanged.
+- Attach the images to each post. Preview the formatted content and links
+  before publishing. If the editor reports an empty body after HTML entry,
+  edit the rendered body and verify the text before saving again.
+- Verify both public URLs and reopen each post's Edit post page to check
+  its title, Published checkbox and single saved language. Report each
+  permalink and language separately, including any pending post.
 
 ## Input
 
@@ -28,7 +46,7 @@ say so in one line and write no draft.
    room for more than one image, so take one per main change. Use the same
    fallback when none changed.
 
-3. Write the title and HTML body:
+3. Write the title and HTML body for each language. Localize the headings and link labels.
    - Title that names the release and the main change, such as
      `v0.8.0 adds the Frost Wyrm adventure and three new spells`. Take the version from
      the client release, since the client is what players download.
@@ -41,7 +59,7 @@ say so in one line and write no draft.
      `<!-- Insert the faction selection screenshot here. -->`.
    - Never claim a feature the commits do not show.
 
-4. Show the title separately and put the body in a fenced `html` block for
+4. Return the permalink for each published language. For drafts or blocked posts, show the title separately and put the body in a fenced `html` block for
    pasting into the itch.io HTML editor. Put relevant itch.io tags on a separate
    plain-text line with a comma and a space between tags and a trailing comma,
    for example `strategy, card-game, fantasy,`. Keep tags outside the HTML and

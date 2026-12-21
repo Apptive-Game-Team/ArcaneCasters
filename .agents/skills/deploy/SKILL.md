@@ -1,6 +1,6 @@
 ---
 name: deploy
-description: Check manual balance changes and prepare missing database migrations. Create or reuse GitHub pull requests from dev to deploy across the ArcaneCasters monorepo root and its Git submodules, bump each versioned component once per promotion, then merge, tag, and release, and finish by suggesting an X post and an itch.io devlog and opening a draft website news entry for the player-facing changes. Use when the user invokes $deploy or asks to promote, merge, or deploy all eligible repository dev branches into deploy.
+description: Check manual balance changes and prepare missing database migrations. Create or reuse GitHub pull requests from dev to deploy across the ArcaneCasters monorepo root and its Git submodules, bump each versioned component once per promotion, then merge, tag, and release, and finish by publishing X and itch.io updates, submitting Google Play production releases and preparing website news for the player-facing changes. Use when the user invokes $deploy or asks to promote, merge, or deploy all eligible repository dev branches into deploy.
 ---
 
 # Deploy Dev Branches
@@ -323,20 +323,41 @@ kinds use.
 
     End with totals for `merged`, `released`, `skipped`, `blocked`, and `failed`.
 
-12. After the report, suggest posts for the player-facing changes in the chat.
-    Pass each merged repository's range, from the pre-merge `deploy` SHA
-    recorded in step 3 to `origin/deploy`, to these two skills:
+12. Publish the release updates as part of every Arcane Casters deployment.
+    The user has requested recurring publication on the three destinations below.
+    Honor draft-only requests and narrower scopes. Do not repeat a post or a
+    store submission on a retry, a website-only promotion, or a partial rerun.
+    Use each merged repository's pre-merge `deploy` SHA from step 3 through
+    its verified merge commit. Confirm the changes are playable on the linked
+    platform before announcing availability. Skip announcements without
+    player-facing changes. Handle blocked channels independently.
 
-    - [`x-post`](../x-post/SKILL.md): an English X post with one image.
-    - [`itch-devlog`](../itch-devlog/SKILL.md): an English itch.io devlog with
-      the images to attach.
+    - [X](../x-post/SKILL.md): publish one English post with a reviewed image
+      on @arcanecastersof. Check the signed-in handle and recent posts first.
+    - [itch.io](../itch-devlog/SKILL.md): publish separate English and Korean devlogs
+      after the itch upload succeeds. Verify each post's Languages field
+      (English only or Korean only), images, tags and public URL.
+    - Google Play: for a new Android release, confirm the release-triggered
+      Android job uploaded the signed bundle to internal testing. Match both
+      version name and version code for `com.team6515.wordonline` in Play Console.
+      Use that bundle for Production, add the Korean notes from itch-devlog,
+      keep the existing country targeting and submit this release for review.
+      Check the release summary, warnings and pending changes before submission.
+      Do not publish an older pending version or bundle unrelated changes.
+      Keep managed publishing off for Arcane Casters. Google Play publishes
+      approved updates automatically. If the setting has changed, check for
+      unrelated pending changes before turning it off. Verify the target version
+      is available on the Production track. Report internal upload,
+      review, approval and actual availability separately.
+    - [Website news](../website-news/SKILL.md): open the bilingual draft PR
+      for review. After it merges, if only this approved news is outstanding,
+      promote website dev to deploy using steps 7–9 and verify the version at
+      https://theevilent.com/arcane-casters/news. Do not recurse into step 12.
 
-    Never post or publish either one; the user does that by hand.
-
-    Then pass the same ranges to [`website-news`](../website-news/SKILL.md),
-    which adds a Korean and English entry with images to the website's update
-    news page and opens a draft pull request in `website`. Leave that pull
-    request in draft; the user reviews the copy before it ships.
+    Use the connected publishing tools or signed-in browser. If a login or
+    account switch requires the owner, preserve drafts and request the missing
+    step. Never substitute a personal account. Report verified public links,
+    store status, and any pending channels. Do not report drafts as published.
 
 ## Failure Handling
 

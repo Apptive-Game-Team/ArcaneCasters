@@ -1,4 +1,4 @@
 interface:
   display_name: "Deploy"
   short_description: "Check balance edits, prepare migrations, and release"
-  default_prompt: "Use $deploy to check dev balance edits, prepare database migrations, then bump, merge, tag, and release eligible dev branches into deploy."
+  default_prompt: "Use $deploy to check dev balance edits, prepare database migrations, then bump, merge, tag, and release eligible dev branches into deploy. Publish X and itch.io updates and submit the Android production release."
