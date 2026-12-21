@@ -139,7 +139,8 @@ kinds use.
       generating a duplicate. If its base contains unapplied migrations, wait
       for them to reach dev and repeat the comparison. Preserve shared checkouts.
     - Run the command below from the monorepo root. The tool chooses the next
-      number across fetched origin branches, verifies the proposed migration
+      number across fetched origin branches and local database worktrees.
+      It verifies the proposed migration
       twice in memory and writes one new SQL file under migration/. Compare
       the values again with the approved plan before committing. If they
       changed, present the revised plan first.

@@ -1,7 +1,39 @@
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const { PGlite } = require('@electric-sql/pglite')
-const { changes, render, replay, parameters, nextVersion } = require('./capture.cjs')
+const { devClient, changes, render, replay, parameters, nextVersion } = require('./capture.cjs')
+
+test('use the separate dev credentials for a JDBC URL without embedded credentials', () => {
+  const env = {
+    SOURCE_LABEL: 'dev', SOURCE_DATABASE_URL: 'jdbc:postgresql://localhost:5433/test_dev',
+    SOURCE_DATABASE_USER: 'fixture', SOURCE_DATABASE_PASSWORD: 'sample:/@%#',
+  }
+  const client = devClient(env)
+  assert.equal(client.user, env.SOURCE_DATABASE_USER)
+  assert.equal(client.password, env.SOURCE_DATABASE_PASSWORD)
+  assert.equal(client.database, 'test_dev')
+  assert.equal(client.port, 5433)
+  assert.throws(() => devClient({ ...env, SOURCE_LABEL: 'production' }), /Missing dev/)
+  assert.throws(() => devClient({ ...env, SOURCE_DATABASE_URL: 'invalid' }), /Invalid dev/)
+})
+
+test('reserve unpublished migrations in a sibling worktree', t => {
+  const fs = require('node:fs')
+  const path = require('node:path')
+  const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'balance-version-'))
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
+  const git = (...args) => require('node:child_process').execFileSync('git', args, { cwd: dir, stdio: 'pipe' })
+  git('init', '-q')
+  fs.mkdirSync(path.join(dir, 'migration'))
+  fs.writeFileSync(path.join(dir, 'migration/V001_20261221__initial.sql'), '')
+  git('add', 'migration')
+  git('-c', 'user.name=fixture', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false',
+    'commit', '-qm', 'fixture')
+  git('update-ref', 'refs/remotes/origin/dev', 'HEAD')
+  git('worktree', 'add', '--detach', 'pending changes', 'HEAD')
+  fs.writeFileSync(path.join(dir, 'pending changes/migration/V002_20261221__pending.sql'), '')
+  assert.match(nextVersion(dir), /^3[.]\d{8}$/)
+})
 
 test('ignore environment IDs and reject ambiguous inputs', () => {
   const row = { obj: 'tower', param: 'hp', value: 10 }
