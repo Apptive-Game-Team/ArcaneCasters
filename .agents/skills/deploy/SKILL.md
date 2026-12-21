@@ -139,7 +139,8 @@ kinds use.
       generating a duplicate. If its base contains unapplied migrations, wait
       for them to reach dev and repeat the comparison. Preserve shared checkouts.
     - Run the command below from the monorepo root. The tool chooses the next
-      number across fetched origin branches, verifies the proposed migration
+      number across fetched origin branches and local database worktrees.
+      It verifies the proposed migration
       twice in memory and writes one new SQL file under migration/. Compare
       the values again with the approved plan before committing. If they
       changed, present the revised plan first.
@@ -310,6 +311,22 @@ kinds use.
       tag from an earlier promotion but no matching release, and backfill it
       through the existing-tag branch above. Report each backfill as
       `released: backfilled v<version>`.
+
+    - For a game release, wait for the public local-server bundle workflow.
+      Check each ZIP against its SHA-256 through the anonymous download URL.
+      Match the platform set to the release tag's packaging workflow. Never
+      assume an older tag has a Windows ARM64 bundle.
+    - After a game or lobby rollout, read the production `GET /api/offline-pack`.
+      Compare `localServer.version` and the platform URLs with the verified
+      public bundles. If they differ, report the local-server rollout as pending.
+      Set `LOCAL_SERVER_VERSION` without the v prefix through the normal lobby
+      configuration rollout and enable `LOCAL_SERVER_WINDOWS_ARM64_ENABLED` only
+      for versions with a verified Windows ARM64 ZIP. Verify the API again.
+      Preserve the previous working version if publishing fails.
+    - For a desktop release, verify the three supported install ZIPs, update
+      ZIPs and manifests. Check each update size and SHA-256. Intel retirement
+      notices are never downloads to advertise. Run native Mac smoke checks
+      separately and report their status independently of Linux packaging.
 
 11. Report one row per repository:
 

@@ -4,6 +4,7 @@ const path = require('node:path')
 const { parseEnv } = require('node:util')
 const { PGlite } = require('@electric-sql/pglite')
 const { Client } = require('pg')
+const { parse } = require('pg-connection-string')
 
 const migration = /^migration\/V(\d{3})_(\d{8})__[a-z0-9_]+\.sql$/
 const parameters = `SELECT g.name AS obj, p.name AS param, pv.value
@@ -43,15 +44,26 @@ async function replay(repo, db, ref) {
   return latest
 }
 
-async function readDev(latest) {
-  const env = parseEnv(fs.readFileSync('.db.env', 'utf8'))
+function devClient(env) {
   if (env.SOURCE_LABEL !== 'dev' || !env.SOURCE_DATABASE_URL ||
       !env.SOURCE_DATABASE_USER || !env.SOURCE_DATABASE_PASSWORD) throw Error('Missing dev DB configuration')
-  const client = new Client({
-    connectionString: env.SOURCE_DATABASE_URL.replace(/^jdbc:/, ''),
-    user: env.SOURCE_DATABASE_USER, password: env.SOURCE_DATABASE_PASSWORD,
-    connectionTimeoutMillis: 10000, statement_timeout: 15000,
-  })
+  try {
+    // pg가 connectionString의 빈 사용자명과 비밀번호로 별도 인증 설정을 덮어쓰므로 URL부터 해석한다.
+    const url = new URL(env.SOURCE_DATABASE_URL.replace(/^jdbc:/, ''))
+    if (!['postgres:', 'postgresql:'].includes(url.protocol) || !url.hostname) throw Error()
+    const config = parse(url.href)
+    if (!config.host || !config.database || config.connectionString) throw Error()
+    return new Client({
+      ...config, user: env.SOURCE_DATABASE_USER, password: env.SOURCE_DATABASE_PASSWORD,
+      connectionTimeoutMillis: 10000, statement_timeout: 15000,
+    })
+  } catch {
+    throw Error('Invalid dev DB configuration')
+  }
+}
+
+async function readDev(latest) {
+  const client = devClient(parseEnv(fs.readFileSync('.db.env', 'utf8')))
   try {
     await client.connect()
     await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY')
@@ -135,6 +147,19 @@ function nextVersion(repo) {
       if (match) highest = Math.max(highest, Number(match[1]))
     }
   }
+  // 다른 작업 폴더에 아직 푸시하지 않은 마이그레이션이 있으면 그 번호도 건너뛴다.
+  const paths = new Set([repo])
+  for (const field of git(repo, 'worktree', 'list', '--porcelain', '-z').split('\0')) {
+    if (field.startsWith('worktree ')) paths.add(field.slice('worktree '.length))
+  }
+  for (const root of paths) {
+    const dir = path.join(root, 'migration')
+    if (!fs.existsSync(dir)) continue
+    for (const name of fs.readdirSync(dir)) {
+      const match = migration.exec('migration/' + name)
+      if (match) highest = Math.max(highest, Number(match[1]))
+    }
+  }
   if (!highest || highest >= 999) throw Error('Cannot allocate migration number')
   const date = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date()).replaceAll('-', '')
   return (highest + 1) + '.' + date
@@ -172,7 +197,7 @@ async function main(args, source = readDev) {
   }
 }
 
-module.exports = { main, replay, parameters, changes, render, nextVersion }
+module.exports = { devClient, main, replay, parameters, changes, render, nextVersion }
 if (require.main === module) main(process.argv.slice(2)).catch(e => {
   console.error('Balance check failed:', e.message)
   process.exitCode = 1
