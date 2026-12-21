@@ -340,3 +340,7 @@ npm run dev
 ### 저장소 지침
 
 - **모듈 소유권, Graphify, 보안과 변경 절차** — [`AGENTS.md`](AGENTS.md)
+
+---
+
+**ArcaneCasters** · **Overview** · [Client](https://github.com/Apptive-Game-Team/ArcaneCastersClient) · [Game](https://github.com/Apptive-Game-Team/ArcaneCastersGameRust) · [Lobby](https://github.com/Apptive-Game-Team/ArcaneCastersLobby) · [Account](https://github.com/Apptive-Game-Team/AccountServer) · [Admin](https://github.com/Apptive-Game-Team/ArcaneCastersAdmin) · [Website](https://github.com/Apptive-Game-Team/theevilent) · [Database](https://github.com/Apptive-Game-Team/ArcaneCastersDatabase)
