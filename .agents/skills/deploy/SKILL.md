@@ -344,8 +344,10 @@ kinds use.
       keep the existing country targeting and submit this release for review.
       Check the release summary, warnings and pending changes before submission.
       Do not publish an older pending version or bundle unrelated changes.
-      With managed publishing, follow up after approval to publish only the
-      approved target. Leave managed publishing enabled. Report internal upload,
+      Keep managed publishing off for Arcane Casters. Google Play publishes
+      approved updates automatically. If the setting has changed, check for
+      unrelated pending changes before turning it off. Verify the target version
+      is available on the Production track. Report internal upload,
       review, approval and actual availability separately.
     - [Website news](../website-news/SKILL.md): open the bilingual draft PR
       for review. After it merges, if only this approved news is outstanding,
