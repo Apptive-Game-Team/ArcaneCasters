@@ -1,13 +1,17 @@
 ---
 name: itch-devlog
-description: Draft an English itch.io devlog for ArcaneCasters as copyable HTML, with tags and images to attach, and short Korean Google Play release notes. Use after a deploy promotion or when asked for release notes for either store.
+description: Prepare an English Arcane Casters devlog with tags, images and Korean Google Play notes. Publish the devlog during deployment. Use after a deploy promotion or when asked for release notes for either store.
 ---
 
-# itch.io Devlog Draft
+# Arcane Casters Devlog and Play Notes
 
-Draft one devlog for `https://theevilent.itch.io/arcane-casters`. The devlog is
-in English. Suggest only: never publish, never log in to itch.io, and never
-write the draft into a repository.
+Write one English devlog for https://theevilent.itch.io/arcane-casters.
+During deployment, verify the creator and project, check for an existing
+entry for the release, upload the selected images, replace placement comments
+with the images, preview the rendered post and publish once. Verify its public
+URL. Use the Korean notes in the matching Google Play production release
+as described in deploy step 12. Keep these drafts out of Git. Standalone
+draft requests do not publish anything.
 
 ## Input
 
@@ -41,7 +45,7 @@ say so in one line and write no draft.
      `<!-- Insert the faction selection screenshot here. -->`.
    - Never claim a feature the commits do not show.
 
-4. Show the title separately and put the body in a fenced `html` block for
+4. For a published devlog return its permalink. For drafts or blocked posts, show the title separately and put the body in a fenced `html` block for
    pasting into the itch.io HTML editor. Put relevant itch.io tags on a separate
    plain-text line with a comma and a space between tags and a trailing comma,
    for example `strategy, card-game, fantasy,`. Keep tags outside the HTML and

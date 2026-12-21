@@ -1,13 +1,15 @@
 ---
 name: x-post
-description: Draft an English X (Twitter) post with one image for the ArcaneCasters account from the player-facing changes in a commit range, and show it in the chat for the user to post by hand. Use after a deploy promotion, when asked for an X post, a tweet, or an announcement of what changed in a release.
+description: Prepare an English X (Twitter) post with one image for the ArcaneCasters account from the player-facing changes in a commit range, and publish it during deployment. Use after a deploy promotion, when asked for an X post, a tweet, or an announcement of what changed in a release.
 ---
 
-# X Post Draft
+# Arcane Casters X Post
 
-Draft one post for the ArcaneCasters X account. The account posts in English.
-Suggest only: never post, never log in to X, and never write the draft into a
-repository.
+Write one English post for @arcanecastersof. During an Arcane Casters
+deployment, check the active handle and recent posts, attach the selected
+image, inspect the preview, publish once and verify the public post URL.
+If the account is unavailable, keep the copy and image ready for sign-in.
+For a standalone draft request, show the draft only. Keep copy out of Git.
 
 ## Input
 
@@ -56,6 +58,6 @@ deploy, ask the user for the range or use the latest release tags.
    - Google Play: `https://play.google.com/store/apps/details?id=com.team6515.wordonline`
    - itch.io: `https://theevilent.itch.io/arcane-casters`
 
-5. Show the result in the chat: the post in its own fenced code block so it can
+5. For a published post return the permalink. For a draft or blocked post provide the post in its own fenced code block so it can
    be copied whole, the character count under it, and the image path. Show the
    image with Read, and send it with SendUserFile so it reaches other devices.
