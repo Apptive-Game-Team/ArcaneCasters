@@ -334,8 +334,9 @@ kinds use.
 
     - [X](../x-post/SKILL.md): publish one English post with a reviewed image
       on @arcanecastersof. Check the signed-in handle and recent posts first.
-    - [itch.io](../itch-devlog/SKILL.md): publish the English devlog, tags
-      and image for The Evil Ent's Arcane Casters after the itch upload succeeds.
+    - [itch.io](../itch-devlog/SKILL.md): publish separate English and Korean devlogs
+      after the itch upload succeeds. Verify each post's Languages field
+      (English only or Korean only), images, tags and public URL.
     - Google Play: for a new Android release, confirm the release-triggered
       Android job uploaded the signed bundle to internal testing. Match both
       version name and version code for `com.team6515.wordonline` in Play Console.
